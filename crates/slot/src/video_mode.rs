@@ -57,15 +57,9 @@ pub fn picture_for(
     let crop = [x, y, fw, fh];
     let window = [x, 0.0, fw, 1.0];
     if platform.hardware() == Platform::Gba {
-        let sizing = match scale {
-            Scale::Integer => Sizing::Integer,
-            Scale::FullScreen => Sizing::Panel,
-            Scale::SpFrame | Scale::Fit => Sizing::Band,
-        };
-        return (sizing, WHOLE_TEXTURE);
+        return (Sizing::Band, WHOLE_TEXTURE);
     }
     match (mode, scale, stretch) {
-        (VideoMode::Actual, Scale::Integer, _) => (Sizing::Integer, crop),
         (VideoMode::Actual, Scale::Fit, _) => (Sizing::Fit, crop),
         (VideoMode::Actual, _, _) => (Sizing::Band, WHOLE_TEXTURE),
         (VideoMode::Stretch, _, Stretch::Classic) => (Sizing::Band, window),

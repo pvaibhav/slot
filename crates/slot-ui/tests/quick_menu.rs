@@ -1,4 +1,4 @@
-use slot_store::{parse_stamp, Zone, FF_SPEEDS};
+use slot_store::{parse_stamp, Zone};
 use slot_ui::{
     date_time_text, quick_label_face, quick_value_face, ClockPicker, ClockRow, QuickRow,
     QuickValue, UndoFace, MENU_PAD,
@@ -24,7 +24,7 @@ fn the_type_sits_exactly_menu_pad_in_from_both_sides_of_its_face() {
         quick_label_face(QuickRow::WallpaperTint, true),
         quick_label_face(QuickRow::Theme, true),
         quick_value_face("Off", false),
-        quick_value_face(QuickValue::Speed6.text(), true),
+        quick_value_face(QuickValue::Off.text(), true),
         quick_value_face("SEP 15 16:35", true),
     ] {
         let (first, last) = ink_columns(&f);
@@ -52,30 +52,6 @@ fn a_long_label_is_set_as_large_as_a_short_one() {
     let long = tall(&quick_label_face(QuickRow::WallpaperTint, true));
     let short = tall(&quick_label_face(QuickRow::Theme, true));
     assert!(long + 1 >= short, "{long} rows of ink against {short}");
-}
-
-#[test]
-fn the_fast_forward_row_offers_off_a_slow_speed_and_the_four_ceilings() {
-    assert_eq!(FF_SPEEDS, [0, 6, 8, 12, 16, 24]);
-    assert_eq!(
-        FF_SPEEDS.map(QuickValue::speed),
-        [
-            Some(QuickValue::Off),
-            Some(QuickValue::Speed1_5),
-            Some(QuickValue::Speed2),
-            Some(QuickValue::Speed3),
-            Some(QuickValue::Speed4),
-            Some(QuickValue::Speed6),
-        ]
-    );
-    assert_eq!(QuickValue::Speed1_5.text(), "1.5×");
-    for other in [1, 2, 3, 4, 5, 7, 9, 28, 255] {
-        assert_eq!(
-            QuickValue::speed(other),
-            None,
-            "{other} quarters is not a value the row has"
-        );
-    }
 }
 
 #[test]
@@ -209,11 +185,6 @@ fn the_values_read_as_the_menu_prints_them() {
     assert_eq!(
         QuickValue::ALL.map(QuickValue::text),
         [
-            "1.5×",
-            "2×",
-            "3×",
-            "4×",
-            "6×",
             "On",
             "Off",
             "LCD",
@@ -244,13 +215,6 @@ fn the_values_read_as_the_menu_prints_them() {
             "13",
             "14",
             "15",
-            "SP Screen",
-            "Integer",
-            "Fit",
-            "Classic",
-            "Full Screen",
-            "Mix",
-            "Ghosting",
             "HTTPS",
             "HTTP",
             "All",

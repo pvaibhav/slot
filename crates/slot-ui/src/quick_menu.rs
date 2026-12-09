@@ -688,11 +688,6 @@ impl QuickRow {
 
 #[derive(Copy, Clone, PartialEq, Eq, Debug)]
 pub enum QuickValue {
-    Speed1_5,
-    Speed2,
-    Speed3,
-    Speed4,
-    Speed6,
     On,
     Off,
     Lcd3x,
@@ -723,13 +718,6 @@ pub enum QuickValue {
     Level13,
     Level14,
     Level15,
-    SpFrame,
-    Integer,
-    Fit,
-    Classic,
-    FullScreen,
-    Mix,
-    Ghosting,
     Https,
     Http,
     All,
@@ -737,12 +725,7 @@ pub enum QuickValue {
 }
 
 impl QuickValue {
-    pub const ALL: [QuickValue; 46] = [
-        QuickValue::Speed1_5,
-        QuickValue::Speed2,
-        QuickValue::Speed3,
-        QuickValue::Speed4,
-        QuickValue::Speed6,
+    pub const ALL: [QuickValue; 34] = [
         QuickValue::On,
         QuickValue::Off,
         QuickValue::Lcd3x,
@@ -773,13 +756,6 @@ impl QuickValue {
         QuickValue::Level13,
         QuickValue::Level14,
         QuickValue::Level15,
-        QuickValue::SpFrame,
-        QuickValue::Integer,
-        QuickValue::Fit,
-        QuickValue::Classic,
-        QuickValue::FullScreen,
-        QuickValue::Mix,
-        QuickValue::Ghosting,
         QuickValue::Https,
         QuickValue::Http,
         QuickValue::All,
@@ -811,11 +787,6 @@ impl QuickValue {
 
     pub fn text(self) -> &'static str {
         match self {
-            QuickValue::Speed1_5 => "1.5×",
-            QuickValue::Speed2 => "2×",
-            QuickValue::Speed3 => "3×",
-            QuickValue::Speed4 => "4×",
-            QuickValue::Speed6 => "6×",
             QuickValue::On => "On",
             QuickValue::Off => "Off",
             QuickValue::Lcd3x => "LCD",
@@ -848,13 +819,6 @@ impl QuickValue {
             QuickValue::Level13 => "13",
             QuickValue::Level14 => "14",
             QuickValue::Level15 => "15",
-            QuickValue::SpFrame => "SP Screen",
-            QuickValue::Integer => "Integer",
-            QuickValue::Fit => "Fit",
-            QuickValue::Classic => "Classic",
-            QuickValue::FullScreen => "Full Screen",
-            QuickValue::Mix => "Mix",
-            QuickValue::Ghosting => "Ghosting",
             QuickValue::Https => "HTTPS",
             QuickValue::Http => "HTTP",
         }
@@ -862,18 +826,6 @@ impl QuickValue {
 
     pub fn level(n: u8) -> QuickValue {
         QuickValue::LEVELS[usize::from(n).min(QuickValue::LEVELS.len() - 1)]
-    }
-
-    pub fn speed(quarters: u8) -> Option<QuickValue> {
-        match quarters {
-            0 => Some(QuickValue::Off),
-            6 => Some(QuickValue::Speed1_5),
-            8 => Some(QuickValue::Speed2),
-            12 => Some(QuickValue::Speed3),
-            16 => Some(QuickValue::Speed4),
-            24 => Some(QuickValue::Speed6),
-            _ => None,
-        }
     }
 
     pub fn flag(on: bool) -> QuickValue {

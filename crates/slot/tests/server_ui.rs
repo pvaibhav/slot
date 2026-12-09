@@ -1177,11 +1177,13 @@ fn the_screen_takes_only_volume_mute_and_brightness() {
     a.set_server_net(net(&[free_port()]));
     open(&mut a);
     paper(&mut a);
-    a.apply(Action::SunlightUp);
+    a.apply(Action::BlueLightUp);
+    a.apply(Action::BrightnessUp);
     press(&mut a, Btn::B);
     until(&mut a, |a| !a.server_open());
     a.flush_state();
     let after = slot_store::read_slot_state(d.path());
     let base = SlotState::default();
-    assert_eq!(after.shader_gba, base.shader_gba);
+    assert_eq!(after.blue_light, base.blue_light);
+    assert_eq!(after.brightness, base.brightness + 1);
 }

@@ -9,15 +9,11 @@ use crate::zone::Zone;
 pub const BRIGHTNESS_MAX: u8 = 9;
 pub const DIM_MAX: u8 = 6;
 pub const BLUE_LIGHT_MAX: u8 = 9;
-pub const SATURATION_MAX: u8 = 9;
-pub const CONTRAST_MAX: u8 = 9;
 pub const SUNLIGHT_MAX: u8 = 10;
 pub const VOLUME_MAX: u8 = 100;
 
 const UTC_OFFSET_MIN: i16 = -720;
 const UTC_OFFSET_MAX: i16 = 840;
-
-pub const FF_SPEEDS: [u8; 6] = [0, 6, 8, 12, 16, 24];
 
 pub const FF_SPEED_DEFAULT: u8 = 24;
 
@@ -193,30 +189,7 @@ pub enum BezelPick {
 pub enum Scale {
     #[default]
     SpFrame,
-    Integer,
     Fit,
-    FullScreen,
-}
-
-impl Scale {
-    pub fn name(self) -> &'static str {
-        match self {
-            Scale::SpFrame => "sp-frame",
-            Scale::Integer => "integer",
-            Scale::Fit => "fit",
-            Scale::FullScreen => "full-screen",
-        }
-    }
-
-    pub fn parse(name: &str) -> Option<Scale> {
-        match name {
-            "sp-frame" => Some(Scale::SpFrame),
-            "integer" => Some(Scale::Integer),
-            "fit" => Some(Scale::Fit),
-            "full-screen" => Some(Scale::FullScreen),
-            _ => None,
-        }
-    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
@@ -240,48 +213,6 @@ impl Stretch {
             "full-screen" => Some(Stretch::FullScreen),
             _ => None,
         }
-    }
-}
-
-#[derive(Copy, Clone, PartialEq, Eq, Debug, Default)]
-pub enum Blending {
-    #[default]
-    Off,
-    Mix,
-    Ghosting,
-}
-
-impl Blending {
-    pub const ALL: [Blending; 3] = [Blending::Off, Blending::Mix, Blending::Ghosting];
-
-    pub fn choices(core: Core) -> &'static [Blending] {
-        match core {
-            Core::Mgba | Core::Gpsp | Core::Gambatte => &Blending::ALL,
-            #[cfg(feature = "nds")]
-            Core::Dsperate => &[Blending::Off],
-        }
-    }
-
-    pub fn key(self) -> &'static str {
-        match self {
-            Blending::Off => "off",
-            Blending::Mix => "mix",
-            Blending::Ghosting => "ghosting",
-        }
-    }
-
-    pub fn parse(value: &str) -> Option<Blending> {
-        Blending::ALL.into_iter().find(|b| b.key() == value)
-    }
-
-    pub fn step(self, choices: &[Blending], right: bool) -> Blending {
-        let n = choices.len();
-        let at = choices.iter().position(|&b| b == self).unwrap_or(0);
-        choices[if right {
-            (at + 1) % n
-        } else {
-            (at + n - 1) % n
-        }]
     }
 }
 
