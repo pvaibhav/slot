@@ -51,7 +51,12 @@ pub fn run() {
     slot::boot_time::mark("compositor");
     let panel = surface.window_size();
     if !slot::unsupported::supported_panel(panel) {
-        slot::unsupported::run_unsupported(&mut *surface, &mut compositor);
+        let keymap = slot::input::evdev::Keymap::of_system();
+        let mut input = DeviceInput::open(keymap, &root);
+        let mut platform = DevicePlatform::new(root.clone());
+        slot::unsupported::run_unsupported(&mut *surface, &mut compositor, &mut input, || {
+            slot_power::Platform::poweroff(&mut platform)
+        });
         return;
     }
     let window = panel;

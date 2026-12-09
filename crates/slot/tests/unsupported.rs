@@ -41,3 +41,47 @@ fn the_message_breaks_where_it_was_written() {
         ]
     );
 }
+
+#[cfg(target_os = "macos")]
+#[test]
+fn the_message_runs_down_a_portrait_panel() {
+    let Ok(surface) = slot_gfx::HeadlessSurface::new() else {
+        return;
+    };
+    let Ok(mut c) = slot_gfx::Compositor::new(&surface) else {
+        return;
+    };
+    let panel = (480, 640);
+    draw_unsupported(&mut c, panel);
+    let px = c.read_window(panel);
+    if let Ok(dir) = std::env::var("SCRATCH_PNG_DIR") {
+        let file = std::fs::File::create(format!("{dir}/unsupported-portrait.png")).unwrap();
+        let mut e = png::Encoder::new(file, panel.0, panel.1);
+        e.set_color(png::ColorType::Rgba);
+        e.set_depth(png::BitDepth::Eight);
+        e.write_header().unwrap().write_image_data(&px).unwrap();
+    }
+    let w = panel.0 as usize;
+    let lit: Vec<(usize, usize)> = (0..panel.1 as usize)
+        .flat_map(|y| (0..w).map(move |x| (x, y)))
+        .filter(|&(x, y)| px[(y * w + x) * 4] > 128)
+        .collect();
+    assert!(!lit.is_empty(), "no message drawn");
+    let span = |f: fn(&(usize, usize)) -> usize| {
+        lit.iter().map(f).max().unwrap() - lit.iter().map(f).min().unwrap()
+    };
+    assert!(
+        span(|p| p.1) > 3 * span(|p| p.0),
+        "the message lies across the portrait panel"
+    );
+}
+
+#[test]
+fn power_ends_the_unsupported_screen() {
+    use slot_input::{Btn, RawEvent};
+    assert!(slot::unsupported::powers_off(&[RawEvent::Down(Btn::Power)]));
+    assert!(!slot::unsupported::powers_off(&[
+        RawEvent::Down(Btn::A),
+        RawEvent::Up(Btn::Power)
+    ]));
+}
