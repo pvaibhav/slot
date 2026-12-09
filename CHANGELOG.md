@@ -3,8 +3,7 @@
 ## [1.17.0](https://github.com/slot-cfw/slot/releases/tag/v1.17.0)
 
 - slot is back to its roots: fewer settings, and the ones that stayed are mostly button shortcuts.
-- slot now runs only on 3:2 screens: the RG SP, RG 34XX, RG 34XXSP and the KONKR Pocket Advance. Other devices show a message and stay on v1.16.1, their last version.
-- slot runs on the KONKR Pocket Advance as an Android app.
+- slot now runs only on 3:2 screens: the RG SP, RG 34XX and RG 34XXSP. Other devices show a message and stay on v1.16.1, their last version.
 - Brightness, Blue Light, Color Correction and the Game Boy palette are shortcuts only: Select+Up/Down, Select+Left/Right, Select+Y and Select+L2/R2. Rebind them in Settings → Controls → Shortcuts. The Screen settings are gone.
 - Overlays are one file per system: `Overlays/GBA.png`, `Overlays/GB.png` and `Overlays/GBC.png`, shown over every game of that system. A Game Boy overlay replaces slot's own frame. Files in `Bezels/` and in the `Overlays/GBA`, `Overlays/GB` and `Overlays/GBC` folders are no longer used. Gamebit's Overlays tab saves the file for you.
 - Game Boy and Game Boy Color stretch now fills the screen. L1/R1 still switch a game between actual size and stretch.

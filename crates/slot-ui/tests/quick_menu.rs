@@ -93,8 +93,7 @@ fn the_rows_run_in_the_order_the_user_chose() {
             "Shelf Mode",
             "Recents",
             "Wi-Fi",
-            "Date & Time",
-            "Nickname"
+            "Date & Time"
         ]
     );
     assert_eq!(
@@ -164,7 +163,6 @@ fn the_rows_run_in_the_order_the_user_chose() {
             QuickRow::CheckUpdates,
             QuickRow::Server,
             QuickRow::Romm,
-            QuickRow::Nickname,
             QuickRow::RommServer,
             QuickRow::RommPort,
             QuickRow::RommPair,
@@ -195,7 +193,7 @@ fn a_hidden_row_is_stepped_over_and_takes_no_place() {
     let hidden = [QuickRow::WallpaperTint, QuickRow::DateTime];
     assert_eq!(QuickRow::Wallpaper.down(&hidden), QuickRow::ShelfMode);
     assert_eq!(QuickRow::ShelfMode.up(&hidden), QuickRow::Wallpaper);
-    assert_eq!(QuickRow::Theme.up(&hidden), QuickRow::Nickname);
+    assert_eq!(QuickRow::Theme.up(&hidden), QuickRow::Wifi);
     assert_eq!(QuickRow::ShelfMode.position(&hidden), 2);
     assert_eq!(QuickRow::Wallpaper.down(&[]), QuickRow::WallpaperTint);
     assert_eq!(QuickRow::ShelfMode.position(&[]), 3);

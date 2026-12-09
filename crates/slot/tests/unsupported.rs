@@ -3,12 +3,11 @@ use slot::unsupported::{draw_unsupported, supported_panel};
 #[test]
 fn three_by_two_panels_are_supported() {
     assert!(supported_panel((720, 480)));
-    assert!(supported_panel((960, 640)));
 }
 
 #[test]
 fn other_panels_are_not() {
-    for panel in [(640, 480), (720, 720), (480, 640), (1280, 720)] {
+    for panel in [(640, 480), (960, 640), (720, 720), (480, 640), (1280, 720)] {
         assert!(!supported_panel(panel), "{panel:?}");
     }
 }

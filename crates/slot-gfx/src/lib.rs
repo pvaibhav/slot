@@ -5,8 +5,6 @@ macro_rules! eprintln {
     }};
 }
 
-#[cfg(target_os = "android")]
-mod android;
 mod draw;
 mod ds;
 mod fbdev;
@@ -32,8 +30,6 @@ mod quad;
 mod shaders;
 mod surface;
 
-#[cfg(target_os = "android")]
-pub use android::AndroidSurface;
 pub use draw::{paper_bounds, paper_flap_shows, Draw, TexId};
 pub use ds::{
     ds_rect, ds_rect_powered, fps_text, DsOverlay, DsPass, DsScreen, DS_SCREEN_H, DS_SCREEN_W,

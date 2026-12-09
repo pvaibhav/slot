@@ -9,7 +9,6 @@ pub mod app;
 pub mod art;
 pub mod audio;
 pub mod baseos;
-pub mod ble;
 pub mod boot_time;
 pub mod bootlogo;
 pub mod box_art;
@@ -19,9 +18,9 @@ pub mod card_log;
 pub mod cart_faces;
 pub mod core;
 pub mod core_picker;
-#[cfg(all(unix, not(target_os = "android")))]
+#[cfg(unix)]
 pub mod crash;
-#[cfg(any(not(unix), target_os = "android"))]
+#[cfg(not(unix))]
 pub mod crash {
     pub fn install() {}
 
@@ -39,9 +38,6 @@ pub mod fetch_faces;
 pub mod frames;
 pub mod frontend;
 pub mod input;
-pub mod invite;
-pub mod invite_card;
-pub mod invite_find;
 pub mod label_cache;
 pub mod latency;
 pub mod link_art_builder;
@@ -78,5 +74,4 @@ pub mod unwrap_scene;
 pub mod update;
 pub mod video_mode;
 pub mod wallpaper;
-pub mod web_install;
 pub mod wifi;

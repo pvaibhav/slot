@@ -9,8 +9,8 @@ use slot_ui::QuickRow;
 #[test]
 fn the_system_rows_moved_to_general_and_tools() {
     assert_eq!(
-        &QuickRow::GENERAL[QuickRow::GENERAL.len() - 3..],
-        [QuickRow::Wifi, QuickRow::DateTime, QuickRow::Nickname]
+        &QuickRow::GENERAL[QuickRow::GENERAL.len() - 2..],
+        [QuickRow::Wifi, QuickRow::DateTime]
     );
     assert_eq!(QuickRow::NETWORK.last(), Some(&QuickRow::CheckUpdates));
     assert_eq!(QuickRow::General.label(), "General");

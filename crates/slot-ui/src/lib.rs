@@ -126,11 +126,10 @@ pub use quick_menu::{
     add_legend, clock_legend_faces, core_button_legends, delete_legends, draw_menu_ground,
     fetch_choice_legends, fetch_legends, fetch_skip_legend, link_button_legends,
     picking_legend_faces, print_stop_legend, prompt_legends, quick_description_face,
-    quick_label_face, quick_legend_faces, quick_placeholder_face, quick_pointer_face,
-    quick_row_top, quick_row_top_at, quick_scroll, quick_value_face, quick_warning_value_face,
-    quick_window, repair_legends, small_prompt_legends, studio_legend, update_legends,
-    visible_rows, MenuGround, QuickMenu, QuickMenuFaces, QuickRow, QuickScroll, QuickValue,
-    StudioGlyph, QUICK_EDGE, QUICK_LABEL_X, QUICK_PITCH, QUICK_VISIBLE,
+    quick_label_face, quick_legend_faces, quick_pointer_face, quick_row_top, quick_row_top_at,
+    quick_scroll, quick_value_face, quick_warning_value_face, quick_window, repair_legends,
+    studio_legend, update_legends, visible_rows, MenuGround, QuickMenu, QuickMenuFaces, QuickRow,
+    QuickScroll, QuickValue, StudioGlyph, QUICK_EDGE, QUICK_LABEL_X, QUICK_PITCH, QUICK_VISIBLE,
 };
 pub use rebuild::{headline_face, rebuild_count_face, rebuild_title_face, RebuildScreen};
 pub use receipt::{receipt_blank, receipt_blank_at, receipt_face, receipt_face_at, ReceiptText};
@@ -156,7 +155,7 @@ pub use slot_chrome::{
 };
 pub use sticker::{
     draw_sticker, ds_head_rows, ds_sticker_face, ds_sticker_lines, head_rows, sticker_face,
-    sticker_lines, sticker_rect, sticker_rect_sized, Maker, StickerFields, COPYRIGHT, CREDITS, DC,
+    sticker_lines, sticker_rect, sticker_rect_sized, StickerFields, COPYRIGHT, CREDITS, DC,
     DS_CREDITS, DS_STICKER_H, DS_STICKER_W, HOME, ORIGIN, STICKER_H, STICKER_W,
 };
 pub use toast::{toast_box, toast_face, toast_face_text, toast_rect, Toast};

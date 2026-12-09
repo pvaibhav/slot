@@ -372,7 +372,7 @@ fn tools_sits_between_screen_and_about() {
     assert_eq!(QuickRow::Network.label(), "Tools");
     assert_eq!(QuickRow::General.label(), "General");
     assert_eq!(QuickRow::WIFI, [QuickRow::WifiPower, QuickRow::Networks]);
-    assert_eq!(QuickRow::GENERAL.last(), Some(&QuickRow::Nickname));
+    assert_eq!(QuickRow::GENERAL.last(), Some(&QuickRow::DateTime));
     let (_d, mut a, _) = on_carousel();
     common::connect(&mut a);
     open_at(&mut a, QuickRow::Network);
@@ -1302,20 +1302,6 @@ fn ds_keeps_its_own_overlay_pick() {
         Some("grid")
     );
     assert_eq!(a.resolved_overlay(slot_store::Platform::Gba), None);
-}
-
-#[test]
-fn android_about_has_no_restart() {
-    let (_d, mut a, _) = on_carousel();
-    a.set_on_android(true);
-    open_at(&mut a, QuickRow::About);
-    press(&mut a, Btn::A);
-    assert!(matches!(a.phase(), Phase::About), "{:?}", a.phase());
-    press(&mut a, Btn::X);
-    assert!(!a.restarting(), "X restarted on Android");
-    a.apply(slot_input::Action::Restart);
-    assert!(!a.restarting(), "the chord restarted on Android");
-    assert!(!a.restart_chord());
 }
 
 #[cfg(feature = "nds")]

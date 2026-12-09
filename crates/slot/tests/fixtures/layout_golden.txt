@@ -1,14 +1,7 @@
 shelf 720x480 146624870dab6faf
-shelf 960x640 1b4d9728156f20e7
 quick-menu 720x480 3d1ef5a40a87de55
-quick-menu 960x640 9b3124ef9c97a0e8
-settings-long-list 720x480 bd3abbc7e53d39b5
-settings-long-list 960x640 afa63795a2a2a239
+settings-long-list 720x480 8fe2c9ba24230035
 gba-sp-frame 720x480 cc70b75a241b4045
-gba-sp-frame 960x640 094424cb8f8dd2fd
 gba-overlay-file 720x480 7db7d5aead9274ef
-gba-overlay-file 960x640 9d3f47abc56f9470
 gb-actual-sp-frame 720x480 cc0b42baa01fbe8b
-gb-actual-sp-frame 960x640 440485376356d759
 gb-stretch-fullscreen 720x480 01cf9cd02232edda
-gb-stretch-fullscreen 960x640 c2d6a95222c7eb8e

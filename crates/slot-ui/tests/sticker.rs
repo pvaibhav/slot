@@ -1,4 +1,4 @@
-use slot_ui::{sticker_lines, Maker, StickerFields};
+use slot_ui::{sticker_lines, StickerFields};
 
 fn fields() -> StickerFields<'static> {
     StickerFields {
@@ -7,55 +7,7 @@ fn fields() -> StickerFields<'static> {
         version: "0.1.0",
         baseos: None,
         model: "RG SP",
-        maker: Maker::Anbernic,
     }
-}
-
-fn konkr() -> StickerFields<'static> {
-    StickerFields {
-        maker: Maker::Konkr,
-        model: "",
-        ..fields()
-    }
-}
-
-#[test]
-fn the_konkr_plate_reads_ags_002() {
-    let all = sticker_lines(&konkr()).join("\n");
-    assert!(all.contains("MODEL NO. AGS-002"), "{all}");
-    assert!(!all.contains("AGS-102"), "{all}");
-}
-
-#[test]
-fn the_konkr_plate_has_no_underlying_os_credit() {
-    let all = sticker_lines(&konkr()).join("\n");
-    assert!(!all.contains("UNDERLYING OS"), "{all}");
-    assert!(!all.contains("BASEOS"), "{all}");
-    assert!(
-        all.contains("GPSP AND GAMBATTE. TYPE IS\nOPEN SANS"),
-        "{all}"
-    );
-}
-
-#[test]
-fn the_konkr_wordmark_is_not_the_anbernic_one() {
-    let anbernic = slot_ui::sticker_face(&fields());
-    let konkr = slot_ui::sticker_face(&konkr());
-    assert!(konkr.rgba != anbernic.rgba);
-    assert!(
-        wordmark_left_edge_of(&konkr) + 60 < wordmark_left_edge_of(&anbernic),
-        "KONKR POCKET ADVANCE is no longer than ANBERNIC RG SP"
-    );
-}
-
-#[test]
-fn the_konkr_wordmark_ignores_the_baseos_model() {
-    let plain = slot_ui::sticker_face(&konkr());
-    let named = slot_ui::sticker_face(&StickerFields {
-        model: "RG35XX SP",
-        ..konkr()
-    });
-    assert!(plain.rgba == named.rgba);
 }
 
 #[test]

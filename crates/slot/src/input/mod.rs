@@ -1,4 +1,3 @@
-pub mod android;
 mod bind;
 mod device;
 pub mod evdev;

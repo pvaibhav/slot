@@ -93,7 +93,6 @@ pub enum QuickRow {
     CheckUpdates,
     Server,
     Romm,
-    Nickname,
     RommProtocol,
     RommServer,
     RommPort,
@@ -106,7 +105,7 @@ pub enum QuickRow {
 }
 
 impl QuickRow {
-    pub const ALL: [QuickRow; 92 + cfg!(feature = "nds") as usize] = [
+    pub const ALL: [QuickRow; 91 + cfg!(feature = "nds") as usize] = [
         QuickRow::Screen,
         QuickRow::DateTime,
         QuickRow::About,
@@ -191,7 +190,6 @@ impl QuickRow {
         QuickRow::CheckUpdates,
         QuickRow::Server,
         QuickRow::Romm,
-        QuickRow::Nickname,
         QuickRow::RommProtocol,
         QuickRow::RommServer,
         QuickRow::RommPort,
@@ -211,7 +209,7 @@ impl QuickRow {
         QuickRow::About,
     ];
 
-    pub const GENERAL: [QuickRow; 8] = [
+    pub const GENERAL: [QuickRow; 7] = [
         QuickRow::Theme,
         QuickRow::Wallpaper,
         QuickRow::WallpaperTint,
@@ -219,7 +217,6 @@ impl QuickRow {
         QuickRow::Recents,
         QuickRow::Wifi,
         QuickRow::DateTime,
-        QuickRow::Nickname,
     ];
 
     pub const WIFI: [QuickRow; 2] = [QuickRow::WifiPower, QuickRow::Networks];
@@ -372,8 +369,7 @@ impl QuickRow {
             | QuickRow::Recents
             | QuickRow::ShelfMode
             | QuickRow::Wifi
-            | QuickRow::DateTime
-            | QuickRow::Nickname => &QuickRow::GENERAL,
+            | QuickRow::DateTime => &QuickRow::GENERAL,
             QuickRow::WifiPower | QuickRow::Networks => &QuickRow::WIFI,
             QuickRow::FetchArt | QuickRow::Romm | QuickRow::Server | QuickRow::CheckUpdates => {
                 &QuickRow::NETWORK
@@ -519,7 +515,6 @@ impl QuickRow {
             QuickRow::Networks => "Network",
             QuickRow::CheckUpdates => "Check for Updates",
             QuickRow::Server => "Gamebit",
-            QuickRow::Nickname => "Nickname",
             QuickRow::Romm => "RomM",
             QuickRow::RommProtocol => "Protocol",
             QuickRow::RommServer | QuickRow::RommPairedServer => "Server",
@@ -614,7 +609,6 @@ impl QuickRow {
                 | QuickRow::CheckUpdates
                 | QuickRow::Server
                 | QuickRow::Romm
-                | QuickRow::Nickname
                 | QuickRow::RommServer
                 | QuickRow::RommPort
                 | QuickRow::RommPair
@@ -965,12 +959,6 @@ pub fn quick_value_face(text: &str, lit: bool) -> UndoFace {
     quick_text_face(text, if lit { MENU_INK } else { DIM_INK })
 }
 
-const FAINT_INK: [u8; 3] = [0x6c, 0x6c, 0x76];
-
-pub fn quick_placeholder_face(text: &str, lit: bool) -> UndoFace {
-    quick_text_face(text, if lit { DIM_INK } else { FAINT_INK })
-}
-
 pub fn quick_warning_value_face(text: &str, lit: bool) -> UndoFace {
     let words = quick_value_face(text, lit);
     let (Some((cov, iw, ih)), Some(label)) = (
@@ -1193,26 +1181,16 @@ pub fn fetch_legends(ink: [u8; 3]) -> UndoFace {
     with_hint(button_face(ButtonLegend::B), "Stop", Some(ink), true)
 }
 
-fn small_button(which: ButtonLegend) -> UndoFace {
-    let (src, w, h) = button_legend(which);
+pub fn print_stop_legend(ink: [u8; 3]) -> UndoFace {
+    let (src, w, h) = button_legend(ButtonLegend::B);
     let side = PRINT_STOP_BUTTON;
     let rgba = crate::art::cover_rgba(src, w, h, side, side).unwrap_or_default();
-    UndoFace {
+    let button = UndoFace {
         rgba,
         w: side,
         h: side,
-    }
-}
-
-pub fn print_stop_legend(ink: [u8; 3]) -> UndoFace {
-    with_hint(small_button(ButtonLegend::B), "Stop", Some(ink), true)
-}
-
-pub fn small_prompt_legends(ink: [u8; 3], no: &str, yes: &str) -> [UndoFace; 2] {
-    [
-        with_hint(small_button(ButtonLegend::B), no, Some(ink), true),
-        with_hint(small_button(ButtonLegend::A), yes, Some(ink), true),
-    ]
+    };
+    with_hint(button, "Stop", Some(ink), true)
 }
 
 pub fn fetch_skip_legend(ink: [u8; 3]) -> UndoFace {
@@ -1397,7 +1375,6 @@ pub struct QuickMenu<'a> {
     pub wallpaper: Option<[(TexId, u32, u32); 2]>,
     pub networks: Option<[(TexId, u32, u32); 2]>,
     pub romm: [Option<[(TexId, u32, u32); 2]>; 4],
-    pub nickname: Option<[(TexId, u32, u32); 2]>,
     pub faces: Option<&'a QuickMenuFaces>,
     pub ground: Option<MenuGround>,
     pub palette: Option<[(TexId, u32, u32); 2]>,
@@ -1470,7 +1447,6 @@ impl QuickMenu<'_> {
                 }
                 QuickRow::RommPort => self.romm[2].map(|c| c[lit as usize]),
                 QuickRow::RommStatus => self.romm[3].map(|c| c[lit as usize]),
-                QuickRow::Nickname => self.nickname.map(|c| c[lit as usize]),
                 QuickRow::Palette | QuickRow::GbPalette => self.palette.map(|c| c[lit as usize]),
                 QuickRow::Overlay => self.overlay.map(|c| c[lit as usize]),
                 _ if row.binds() => self

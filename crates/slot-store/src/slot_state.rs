@@ -314,7 +314,6 @@ pub struct SlotState {
     pub wallpapers_given: bool,
     pub show_recents: bool,
     pub wifi_off: bool,
-    pub nickname: String,
     pub gb_core: Core,
     #[cfg(feature = "nds")]
     pub overlay_nds: Option<String>,
@@ -475,7 +474,6 @@ impl Default for SlotState {
             wallpapers_given: false,
             show_recents: false,
             wifi_off: false,
-            nickname: String::new(),
             gb_core: Core::Gambatte,
             #[cfg(feature = "nds")]
             overlay_nds: None,
@@ -580,9 +578,6 @@ pub fn write_slot_state(root: &Path, s: &SlotState) -> std::io::Result<()> {
     if s.wifi_off {
         text.push_str("wifi_off=1\n");
     }
-    if !s.nickname.is_empty() {
-        text.push_str(&format!("nickname={}\n", s.nickname));
-    }
     text.push_str(&format!("gb_core={}\n", s.gb_core.as_str()));
     #[cfg(feature = "nds")]
     text.push_str(&format!(
@@ -639,7 +634,6 @@ fn parse(text: &str) -> Option<SlotState> {
     let mut wallpaper_tint = None;
     let mut show_recents = None;
     let mut wifi_off = None;
-    let mut nickname = None;
     let mut gb_core = None;
     #[cfg(feature = "nds")]
     let mut overlay_nds = None;
@@ -680,7 +674,6 @@ fn parse(text: &str) -> Option<SlotState> {
             "wallpaper_tint" => wallpaper_tint = WallpaperTint::parse(value),
             "show_recents" => show_recents = flag(value),
             "wifi_off" => wifi_off = flag(value),
-            "nickname" => nickname = Some(value.to_string()),
             "gb_core" => gb_core = Core::parse(value).filter(|c| c.runs(Platform::Gb)),
             #[cfg(feature = "nds")]
             "overlay_nds" => overlay_nds = overlay_name(value),
@@ -731,7 +724,6 @@ fn parse(text: &str) -> Option<SlotState> {
         wallpapers_given: wallpapers_given.unwrap_or(fallback.wallpapers_given),
         show_recents: show_recents.unwrap_or(fallback.show_recents),
         wifi_off: wifi_off.unwrap_or(fallback.wifi_off),
-        nickname: nickname.unwrap_or_default(),
         gb_core: gb_core.unwrap_or(Core::Mgba),
         #[cfg(feature = "nds")]
         overlay_nds,

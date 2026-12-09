@@ -18,8 +18,6 @@
 .DS_Store
 /.idea/
 /target-device
-/target-android
-/dist-android
 /target-host
 /target-verify
 /dist-device

@@ -89,7 +89,7 @@ impl Session {
             return;
         }
         let mut samples = sfx.render(rate);
-        crate::audio::volume::apply(&mut samples, self.app.applied_volume());
+        crate::audio::volume::apply(&mut samples, self.app.output_volume());
         ring.mix(&samples);
     }
 
@@ -123,12 +123,6 @@ impl Session {
 
     pub fn close_audio(&mut self) {
         self.sink.close();
-    }
-
-    pub fn reopen_audio(&mut self) {
-        if let Err(e) = self.sink.open(crate::audio::OUTPUT_HZ) {
-            eprintln!("slot: audio: {e}");
-        }
     }
 
     pub fn rumble(&mut self, strength: u16) {
@@ -336,7 +330,7 @@ impl Session {
             Action::VolumeUp | Action::VolumeDown | Action::MuteToggle
         ) {
             if let Some(emu) = &self.emu {
-                emu.set_volume(self.app.applied_volume());
+                emu.set_volume(self.app.output_volume());
             }
         }
         if menu || self.overlaid() {
@@ -355,7 +349,7 @@ impl Session {
         self.bridge_link(|app| app.update(dt));
         self.sink.hold_open(self.app.headphones());
         if let Some(emu) = &self.emu {
-            emu.set_volume(self.app.applied_volume());
+            emu.set_volume(self.app.output_volume());
         }
         if let Some((client_id, transport)) = self.app.take_link_transport() {
             match &self.emu {
@@ -516,7 +510,6 @@ impl Session {
             || self.app.in_game_menu().is_some()
             || self.app.repair_prompt()
             || self.app.shutting_down()
-            || self.app.invite_card().is_some()
     }
 
     fn dozing(&self) -> bool {
@@ -602,13 +595,7 @@ impl Session {
         else {
             return;
         };
-        let own = slot_store::core_for_platform(&self.root, stem, platform, self.app.gb_core());
-        let core = self
-            .app
-            .link_core()
-            .filter(|c| c.runs(platform))
-            .unwrap_or(own);
-        let switched = core != own;
+        let core = slot_store::core_for_platform(&self.root, stem, platform, self.app.gb_core());
         launch(&format!("opening {stem} on {}", core.as_str()));
         self.app.set_core(core);
         self.app.set_platform(platform);
@@ -617,7 +604,7 @@ impl Session {
         self.app.set_link_loaded(serial);
         let root = self.root.clone();
         let stem = stem.to_owned();
-        let clean = self.app.starting_clean() || switched;
+        let clean = self.app.starting_clean();
         let player = self.app.link_player();
         let chosen = self.app.gb_colors();
         let colour = self.app.colour_correction_for(platform);
@@ -643,7 +630,6 @@ impl Session {
                     palette_live: palette.is_some(),
                     sav,
                     resume,
-                    switched,
                 }
             })
             .ok();
@@ -681,11 +667,11 @@ impl Session {
         if sav_unread {
             emu.refuse_save_ram();
         }
-        if resume_unread || loaded.switched {
+        if resume_unread {
             emu.refuse_resume();
         }
-        self.app.set_resume_unread(resume_unread || loaded.switched);
-        emu.set_volume(self.app.applied_volume());
+        self.app.set_resume_unread(resume_unread);
+        emu.set_volume(self.app.output_volume());
         emu.set_driven(self.driven);
         emu.set_fixed_present(self.fixed_present);
         self.app.set_snapshot(Box::new(emu.snapshot()));
@@ -736,7 +722,6 @@ struct Loaded {
     palette_live: bool,
     sav: std::io::Result<Option<Vec<u8>>>,
     resume: std::io::Result<Option<Vec<u8>>>,
-    switched: bool,
 }
 
 struct Opening {

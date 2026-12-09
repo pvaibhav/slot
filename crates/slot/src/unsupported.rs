@@ -12,7 +12,7 @@ const INK: [u8; 3] = [0xe8, 0xe8, 0xe8];
 const REDRAW: Duration = Duration::from_millis(500);
 
 pub fn supported_panel(panel: (u32, u32)) -> bool {
-    matches!(panel, (720, 480) | (960, 640)) || (cfg!(feature = "nds") && panel == (1024, 768))
+    panel == (720, 480) || (cfg!(feature = "nds") && panel == (1024, 768))
 }
 
 fn message_face() -> Vec<u8> {

@@ -466,20 +466,20 @@ fn all_dirs(parent: &Path) -> Vec<PathBuf> {
     names
 }
 
-pub(crate) fn first_dir(parent: &Path, keep: impl Fn(&Path) -> bool) -> Option<PathBuf> {
+fn first_dir(parent: &Path, keep: impl Fn(&Path) -> bool) -> Option<PathBuf> {
     all_dirs(parent).into_iter().find(|p| keep(p))
 }
 
-pub(crate) fn is_battery(dir: &Path) -> bool {
+fn is_battery(dir: &Path) -> bool {
     fs::read_to_string(dir.join("type")).is_ok_and(|t| t.trim() == "Battery")
         && dir.join("capacity").is_file()
 }
 
-pub(crate) fn read_number(path: &Path) -> Option<u32> {
+fn read_number(path: &Path) -> Option<u32> {
     fs::read_to_string(path).ok()?.trim().parse().ok()
 }
 
-pub(crate) fn charge_at(dir: &Path) -> Charge {
+fn charge_at(dir: &Path) -> Charge {
     let Ok(text) = fs::read_to_string(dir.join("status")) else {
         return Charge::Unknown;
     };

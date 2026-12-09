@@ -197,7 +197,6 @@ fn a_card_from_before_the_settings_keeps_all_its_values() {
             wallpaper_tint: WallpaperTint::Off,
             show_recents: false,
             wifi_off: false,
-            nickname: String::new(),
             network_time: false,
             gb_core: Core::Mgba,
             recents: Vec::new(),

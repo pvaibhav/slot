@@ -346,9 +346,6 @@ fn ending_link_play_with_wifi_off_blocks_the_radio_again() {
     assert!(!blocked.load(std::sync::atomic::Ordering::SeqCst));
     a.end_link();
     frames(&mut a, 2);
-    assert!(!blocked.load(std::sync::atomic::Ordering::SeqCst));
-    a.tick_ms(a.now() + slot::app::RADIO_BYE_MS);
-    frames(&mut a, 2);
     assert!(blocked.load(std::sync::atomic::Ordering::SeqCst));
 }
 

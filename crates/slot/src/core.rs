@@ -9,12 +9,6 @@ pub use slot_store::SUNLIGHT_MAX;
 
 const CORE_ENV: &str = "SLOT_CORE";
 
-static CORE_DIR: std::sync::OnceLock<PathBuf> = std::sync::OnceLock::new();
-
-pub fn set_core_dir(dir: PathBuf) {
-    let _ = CORE_DIR.set(dir);
-}
-
 pub const SUNLIGHT_OPTION: &str = "mgba_solar_sensor_level";
 const SUNLIGHT_NOON: i64 = 8;
 
@@ -30,16 +24,12 @@ pub fn dylib_name(core: Core) -> String {
     )
 }
 
-fn candidates(root: &Path, core: Core, core_dir: Option<&Path>) -> Vec<PathBuf> {
+fn candidates(root: &Path, core: Core) -> Vec<PathBuf> {
     if let Some(named) = std::env::var_os(CORE_ENV) {
         return vec![PathBuf::from(named)];
     }
     let name = dylib_name(core);
-    let mut paths: Vec<PathBuf> = core_dir
-        .map(|dir| dir.join(format!("lib{}_libretro.so", core.as_str())))
-        .into_iter()
-        .collect();
-    paths.push(root.join("System").join(&name));
+    let mut paths = vec![root.join("System").join(&name)];
     if let Some(dir) = std::env::current_exe()
         .ok()
         .and_then(|exe| exe.parent().map(Path::to_path_buf))
@@ -66,7 +56,7 @@ pub fn open_core(
     palette: Option<GbColors>,
     link: Option<u8>,
 ) -> Opened {
-    let paths = candidates(root, core, CORE_DIR.get().map(PathBuf::as_path));
+    let paths = candidates(root, core);
     #[cfg(feature = "nds")]
     if core == Core::Dsperate {
         return open_ds(root, &paths);
@@ -446,22 +436,13 @@ mod tests {
     }
 
     #[test]
-    fn candidates_try_the_core_dir_first() {
-        let _g = lock();
-        std::env::remove_var(CORE_ENV);
-        let dir = PathBuf::from("/data/app/cfw.slot/lib/arm64");
-        let found = candidates(Path::new("/root"), Core::Gpsp, Some(&dir));
-        assert_eq!(found[0], dir.join("libgpsp_libretro.so"));
-    }
-
-    #[test]
     fn candidates_search_the_named_cores_own_filename_only() {
         let _g = lock();
         std::env::remove_var(CORE_ENV);
 
         let root = Path::new("/root");
-        let mgba = candidates(root, Core::Mgba, None);
-        let gpsp = candidates(root, Core::Gpsp, None);
+        let mgba = candidates(root, Core::Mgba);
+        let gpsp = candidates(root, Core::Gpsp);
         assert_ne!(mgba, gpsp, "the two cores searched the same paths");
         assert!(!mgba.is_empty());
         assert!(!gpsp.is_empty());
@@ -481,7 +462,7 @@ mod tests {
         std::env::remove_var(CORE_ENV);
         let root = Path::new("/some/content/root");
         assert_eq!(
-            candidates(root, Core::Gpsp, None)[0],
+            candidates(root, Core::Gpsp)[0],
             root.join("System").join(dylib_name(Core::Gpsp)),
         );
     }
@@ -491,8 +472,8 @@ mod tests {
         let _g = lock();
         std::env::set_var(CORE_ENV, "/dev/null/named-core");
         let root = Path::new("/root");
-        let mgba = candidates(root, Core::Mgba, None);
-        let gpsp = candidates(root, Core::Gpsp, None);
+        let mgba = candidates(root, Core::Mgba);
+        let gpsp = candidates(root, Core::Gpsp);
         std::env::remove_var(CORE_ENV);
         assert_eq!(mgba, vec![PathBuf::from("/dev/null/named-core")]);
         assert_eq!(

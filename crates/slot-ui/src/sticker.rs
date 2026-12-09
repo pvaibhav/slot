@@ -7,7 +7,6 @@ use crate::plate::UndoFace;
 use crate::text;
 
 const ANBERNIC_PATHS: &str = include_str!("../assets/anbernic.txt");
-const KONKR_PATHS: &str = include_str!("../assets/konkr.txt");
 const MODEL_GLYPHS: &str = include_str!("../assets/model_glyphs.txt");
 
 const DEFAULT_MODEL: &str = "RG SP";
@@ -15,8 +14,6 @@ const DEFAULT_MODEL: &str = "RG SP";
 const LOCKUP_PAD: f32 = 22.5;
 const LOCKUP_H: f32 = 145.0;
 const MODEL_X: f32 = 778.0955;
-const KONKR_MODEL_X: f32 = 589.0;
-const KONKR_MODEL: &str = "POCKET ADVANCE";
 const WORDMARK_PX_PER_UNIT: f32 = 250.0 / 1283.0;
 
 pub const STICKER_W: u32 = 660;
@@ -44,30 +41,6 @@ pub struct StickerFields<'a> {
     pub version: &'a str,
     pub baseos: Option<&'a str>,
     pub model: &'a str,
-    pub maker: Maker,
-}
-
-#[derive(Copy, Clone, PartialEq, Eq, Debug, Default)]
-pub enum Maker {
-    #[default]
-    Anbernic,
-    Konkr,
-}
-
-impl Maker {
-    fn model_no(self) -> &'static str {
-        match self {
-            Maker::Anbernic => "AGS-102",
-            Maker::Konkr => "AGS-002",
-        }
-    }
-
-    pub fn credits(self) -> &'static [&'static str] {
-        match self {
-            Maker::Anbernic => &CREDITS,
-            Maker::Konkr => &KONKR_CREDITS,
-        }
-    }
 }
 
 pub const CREDITS: [&str; 12] = [
@@ -85,19 +58,6 @@ pub const CREDITS: [&str; 12] = [
     "GAMEBOY.",
 ];
 
-const KONKR_CREDITS: [&str; 10] = [
-    "THE EXQUISITE SKEUOMORPHIC",
-    "ARTWORK MADE BY MARKUS.",
-    "EMULATION POWERED BY MGBA,",
-    "GPSP AND GAMBATTE. TYPE IS",
-    "OPEN SANS AND NERD FONTS",
-    "SYMBOLS BY RYAN L MCINTYRE.",
-    "THE PANEL MASK IS DERIVED",
-    "FROM GIGAHERZ'S LCD3X. THE",
-    "CART SOUNDS ARE MY CHILDHOOD",
-    "GAMEBOY.",
-];
-
 pub const ORIGIN: [&str; 2] = ["S/LOT-USA", "MADE IN ITHACA"];
 
 pub const COPYRIGHT: &str = "\u{a9} 2026 BRANDON T. KOWALSKI";
@@ -106,7 +66,7 @@ pub const HOME: &str = "SEE README.";
 
 pub fn head_rows(f: &StickerFields) -> [String; 3] {
     [
-        format!("MODEL NO. {}", f.maker.model_no()),
+        "MODEL NO. AGS-102".into(),
         format!("INPUT : 5V{DC}1.5A"),
         match f.battery {
             Some(p) => format!("BATTERY : LI-ION ({p}%)"),
@@ -128,7 +88,7 @@ fn version_lines(f: &StickerFields) -> Vec<String> {
 
 pub fn sticker_lines(f: &StickerFields) -> Vec<String> {
     let mut out: Vec<String> = head_rows(f).into();
-    out.extend(f.maker.credits().iter().map(|s| s.to_string()));
+    out.extend(CREDITS.iter().map(|s| s.to_string()));
     out.extend(ORIGIN.iter().map(|s| s.to_string()));
     let (body, check) = split_check(f.serial);
     out.push(format!("{body} {check}"));
@@ -362,7 +322,7 @@ pub fn sticker_face(f: &StickerFields) -> UndoFace {
         y = c.print(left, y, line, HEAD_PX, WHITE);
     }
     y += 3.0;
-    for &line in f.maker.credits() {
+    for &line in &CREDITS {
         y = c.print(left, y, line, BODY_PX, WHITE);
     }
     y += 3.0;
@@ -384,7 +344,7 @@ pub fn sticker_face(f: &StickerFields) -> UndoFace {
 
     let mut ry = panel_y as f32 + panel_h as f32 + 10.0;
     let right_edge = (panel_x + panel_w) as f32;
-    if let Some(mark) = wordmark(f.maker, f.model) {
+    if let Some(mark) = wordmark(f.model) {
         let (mw, mh) = mark.1;
         c.blit(
             (right_edge - mw as f32 - 10.0) as u32,
@@ -606,7 +566,7 @@ pub fn ds_sticker_face(f: &StickerFields) -> UndoFace {
     let mut y = m;
     let mut head_bottom = y + DS_HEAD_PX * 1.6;
     let mut after_mark = m;
-    if let Some((rgba, (mw, mh))) = wordmark(Maker::Anbernic, DS_MODEL) {
+    if let Some((rgba, (mw, mh))) = wordmark(DS_MODEL) {
         let lift = WORDMARK_PX_PER_UNIT * LOCKUP_PAD;
         c.blit(
             (m - lift).max(0.0) as u32,
@@ -733,11 +693,8 @@ fn model_line(model: &str) -> Option<(Vec<(f32, &'static str)>, f32)> {
     (!glyphs.is_empty()).then_some((glyphs, x))
 }
 
-fn wordmark_svg(maker: Maker, model: &str) -> String {
-    let (brand, model_x, model) = match maker {
-        Maker::Anbernic => (ANBERNIC_PATHS, MODEL_X, model),
-        Maker::Konkr => (KONKR_PATHS, KONKR_MODEL_X, KONKR_MODEL),
-    };
+fn wordmark_svg(model: &str) -> String {
+    let (brand, model_x) = (ANBERNIC_PATHS, MODEL_X);
     let (glyphs, advance) = model_line(model)
         .or_else(|| model_line(DEFAULT_MODEL))
         .unwrap_or_default();
@@ -761,8 +718,8 @@ fn wordmark_svg(maker: Maker, model: &str) -> String {
     )
 }
 
-fn wordmark(maker: Maker, model: &str) -> Option<(Vec<u8>, (u32, u32))> {
-    let svg = wordmark_svg(maker, model);
+fn wordmark(model: &str) -> Option<(Vec<u8>, (u32, u32))> {
+    let svg = wordmark_svg(model);
     let tree = usvg::Tree::from_str(&svg, &usvg::Options::default()).ok()?;
     let size = tree.size();
     let w = (size.width() * WORDMARK_PX_PER_UNIT).round() as u32;
