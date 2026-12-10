@@ -6,8 +6,6 @@ Tap <kbd>A</kbd> on a cart to insert it. If you've played it before, you pick up
 
 Hold <kbd>A</kbd> to start the game fresh. The game will launch without autoloading your save state.
 
-If you'd rather always start fresh, turn off Resume on Insert in Settings → Gameplay. Resume on Power On decides the same for the game you powered off in.
-
 To restart a game while you're playing it, bind Reset Game in [Shortcuts](controls.md). Pressed it by mistake? Open the menu and select `Undo Reset` within 30 seconds.
 
 ## Ejecting
@@ -54,7 +52,7 @@ Games that save on the cart write to `Saves/`.
 
 ## Rumble
 
-Games with a rumble pak rumble. Turn it off in Settings → Gameplay if you'd rather they didn't.
+Games with a rumble pak rumble.
 
 Pokémon Pinball: Ruby & Sapphire still needs rumble turned on in the game's own options.
 

@@ -1,13 +1,11 @@
 # Controls
 
-Four submenus for adjusting controls can be found in Settings → Controls.
+Two submenus for adjusting controls can be found in Settings → Controls.
 
-- **Shelf**: the keys for getting around the shelf. Previous Shelf, Next Shelf, Favorite and Remove Recent.
-- **Collections**: the keys for flipping through [collections](collections.md), Previous and Next.
-- **Shortcuts**: everything you do with a chord in game. Save and load states, brightness, blue light, shaders, palettes, color correction, screenshots, fast-forward, rewind and the [solar sensor](playing.md#solar-sensor).
 - **In-Game**: which console button each button on your device presses. This is where you'd swap A and B, or move Turbo A and Turbo B off X and Y.
+- **Shortcuts**: everything you do with a chord in game. Save and load states, brightness, blue light, palettes, color correction, screenshots, fast-forward, rewind and the [solar sensor](playing.md#solar-sensor).
 
-All four apply globally. The In-Game page is also in the in-game menu, for on-the-fly remapping.
+Both apply globally. The shelf and collection keys are fixed.
 
 ## Changing a button
 
@@ -198,4 +196,4 @@ The speaker and headphones each keep their own volume level and mute status.
 
 ## The left stick
 
-On devices with a left stick, it works as the D-pad. You can turn off Left Stick as D-Pad in Settings → Gameplay.
+On devices with a left stick, it works as the D-pad.

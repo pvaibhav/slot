@@ -45,12 +45,7 @@ slot writes it:
 - when you eject
 - when the battery hits 5% and slot powers off to protect your saves
 
-There are two options in Settings → Gameplay that control this:
-
-- **Resume on Insert** decides whether putting a cart in loads it.
-- **Resume on Power On** decides whether powering on with a cart inserted loads the last state.
-
-Turn both off and every game starts fresh.
+Putting a cart in, or powering on with one inserted, loads the last state. Hold <kbd>A</kbd> on a cart to start fresh.
 
 ## States and cores
 

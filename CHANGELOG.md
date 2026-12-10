@@ -9,11 +9,10 @@
 - Game Boy and Game Boy Color stretch now fills the screen. L1/R1 still switch a game between actual size and stretch.
 - Shaders, Scale, Frame Blending, Saturation and Contrast are fixed at the old defaults.
 - The Game settings page is gone. Fast forward runs at 6×, rewind and rumble are on, and games resume on insert and on power on.
-- Settings has four pages: General, Controls, Tools and About. Wi-Fi, Date & Time and Nickname moved to General, and Check for Updates moved to Tools.
+- Settings has four pages: General, Controls, Tools and About. Wi-Fi and Date & Time moved to General, and Check for Updates moved to Tools.
 - Controls has In-Game buttons and Shortcuts. Shelf and Collections keys are fixed.
 - Kid Mode, Game Titles, Battery Display and the Lid Off timer are gone. The battery shows its icon and percentage, and a closed lid powers off after 3 minutes.
 - The in-game menu has no settings. When there is nothing in it, a tap of Menu shows the clock and battery for a moment instead.
-- Every SP listens for link invites.
 
 ## [1.16.0](https://github.com/slot-cfw/slot/releases/tag/v1.16.0)
 

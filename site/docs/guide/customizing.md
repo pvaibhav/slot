@@ -44,7 +44,7 @@ Keep all three options lowercase. A line slot can't read is skipped.
 
 ## Wallpapers
 
-Drop a `.png` into `Wallpapers/` and pick it under Wallpaper in Settings → Shelf.
+Drop a `.png` into `Wallpapers/` and pick it under Wallpaper in Settings → General.
 
 slot puts its own wallpaper in the folder as `Slot.png`, with a blurred version as `Slot Blur.png`. They're
 normal files: delete them and they stay gone. None leaves the shelf on a plain background.
@@ -61,7 +61,6 @@ Per Shelf changes the wallpaper as you move between shelves. Name a file after e
 | Game Boy Advance Video | `GBAV.png`, otherwise `GBA.png` |
 | Favorites              | `Favorites.png`                 |
 | Recents                | `Recents.png`                   |
-| All Games (Kid Mode)   | `ALL.png`                       |
 
 A shelf or collection without a file shows `Default.png`, or a plain background if there isn't one.
 
