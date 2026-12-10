@@ -42,3 +42,6 @@ webpki-roots = "1"
 inherits = "release"
 lto = "fat"
 codegen-units = 1
+
+[profile.dev]
+split-debuginfo = "packed"
