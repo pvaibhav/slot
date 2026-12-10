@@ -4553,6 +4553,8 @@ impl App {
                 | Action::MuteToggle
                 | Action::BrightnessUp
                 | Action::BrightnessDown
+                | Action::BlueLightUp
+                | Action::BlueLightDown
         );
         let adjusts = self.fetch_art.is_some()
             || self.studio.is_some()

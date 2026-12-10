@@ -1172,7 +1172,7 @@ mod screen {
 }
 
 #[test]
-fn the_screen_takes_only_volume_mute_and_brightness() {
+fn the_screen_takes_volume_mute_brightness_and_blue_light() {
     let (d, mut a) = on_shelf();
     a.set_server_net(net(&[free_port()]));
     open(&mut a);
@@ -1184,6 +1184,6 @@ fn the_screen_takes_only_volume_mute_and_brightness() {
     a.flush_state();
     let after = slot_store::read_slot_state(d.path());
     let base = SlotState::default();
-    assert_eq!(after.blue_light, base.blue_light);
+    assert_eq!(after.blue_light, base.blue_light + 1);
     assert_eq!(after.brightness, base.brightness + 1);
 }
