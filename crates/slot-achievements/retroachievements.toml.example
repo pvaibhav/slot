@@ -7,3 +7,7 @@ password = ""
 # After a successful login, slot remembers its token; you may remove password.
 # Or supply an emulator login token (not a Web API key):
 # token = ""
+
+# Set to false to skip downloading achievement badge icons (notifications use
+# the built-in trophy icon instead).
+# badges = true

@@ -46,8 +46,10 @@ You do not have to open each game first. The current game has
 priority; other ROMs are prepared gradually in the background. New/changed ROMs are
 discovered every five minutes, and cached definitions and server unlocks refresh weekly.
 Library preparation does not start play sessions on the server.
-Unlocked badge images are also cached in the background, including for games you have not
-opened. They remain available offline. Missing or damaged images are retried independently;
+Badge images are downloaded on demand for the currently launched game (skipping already-unlocked
+achievements) rather than eagerly for every unopened ROM on the card, keeping large library syncs
+fast. Set `badges = false` in `Config/retroachievements.toml` to skip badge downloads altogether
+and always use the built-in trophy icon. Missing or damaged images are retried independently;
 badge downloads take lower priority than unlock uploads and game setup. Older caches are
 refreshed once to add badge metadata.
 The shelf's bottom bar has a small sync icon just left of the clock. It rotates while

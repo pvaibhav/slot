@@ -24,7 +24,7 @@ pub(crate) struct Prepared {
     pub cached: bool,
 }
 
-#[derive(Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Failure {
     Network,
     Rejected,
@@ -36,6 +36,27 @@ pub(crate) trait Transport {
     fn call(&mut self, fields: &[(&str, String)]) -> Result<Value, Failure>;
     fn badge(&mut self, _name: &str) -> Result<Vec<u8>, Failure> {
         Err(Failure::Invalid)
+    }
+    fn reset(&mut self) {}
+}
+
+fn classify_transport_error(err: ureq::Error) -> Failure {
+    match err {
+        ureq::Error::Io(_)
+        | ureq::Error::Timeout(_)
+        | ureq::Error::ConnectionFailed
+        | ureq::Error::HostNotFound
+        | ureq::Error::Tls(_)
+        | ureq::Error::BodyStalled => Failure::Network,
+        _ => Failure::Invalid,
+    }
+}
+
+fn classify_http_error(err: ureq::Error) -> Failure {
+    match err {
+        ureq::Error::StatusCode(code) if (400..500).contains(&code) => Failure::Invalid,
+        ureq::Error::StatusCode(_) => Failure::Network,
+        other => classify_transport_error(other),
     }
 }
 
@@ -66,26 +87,37 @@ impl Transport for Http {
                 "https://media.retroachievements.org/Badge/{name}.png"
             ))
             .call()
-            .map_err(|_| Failure::Network)?
+            .map_err(classify_http_error)?
             .body_mut()
             .with_config()
             .limit(crate::badges::MAX_BYTES)
             .read_to_vec()
-            .map_err(|_| Failure::Invalid)
+            .map_err(classify_transport_error)
     }
     fn call(&mut self, fields: &[(&str, String)]) -> Result<Value, Failure> {
+        self.post_to(API, fields)
+    }
+    fn reset(&mut self) {
+        *self = Self::new();
+    }
+}
+
+impl Http {
+    fn post_to(&mut self, url: &str, fields: &[(&str, String)]) -> Result<Value, Failure> {
         let form: Vec<_> = fields.iter().map(|(k, v)| (*k, v.as_str())).collect();
         let mut response = self
             .0
-            .post(API)
+            .post(url)
             .send_form(form)
             .map_err(|_| Failure::Network)?;
-        response
+        // Read bounded bytes before parsing JSON so mid-stream I/O resets classify as Network.
+        let bytes = response
             .body_mut()
             .with_config()
             .limit(8 * 1024 * 1024)
-            .read_json()
-            .map_err(|_| Failure::Invalid)
+            .read_to_vec()
+            .map_err(classify_transport_error)?;
+        serde_json::from_slice(&bytes).map_err(|_| Failure::Invalid)
     }
 }
 
@@ -306,6 +338,7 @@ pub(crate) fn run(
                 while let Ok(newer) = loads.try_recv() {
                     load = newer;
                 }
+                badges.clear();
                 active = load.and_then(|load| {
                     // GB/GBC/GBA identification is the MD5 of the uncompressed ROM.
                     // File I/O and hashing happen here, never on the emulator/UI threads.
@@ -325,7 +358,10 @@ pub(crate) fn run(
                         let cache = dir.join(format!("{}.json", game.hash));
                         if let Ok((data, ids)) = storage::read::<(Game, BTreeSet<u32>)>(&cache) {
                             if data.supported_console() {
-                                badges.enqueue(&data);
+                                if config.badges {
+                                    let skip = unlocked_ids(&ids, &store);
+                                    badges.enqueue(&data, &skip);
+                                }
                                 let _ = prepared.send(Prepared {
                                     generation: game.generation,
                                     hash: game.hash.clone(),
@@ -369,6 +405,15 @@ pub(crate) fn run(
             .swap(false, std::sync::atomic::Ordering::AcqRel)
         {
             next_attempt = Instant::now();
+            delay = 30;
+            http.reset();
+            badges.retry_now();
+            if library_failed {
+                library = crate::library::pending(&root, &dir, now());
+                library_total = library.len();
+                library_failed = false;
+                rescanned = Instant::now();
+            }
         }
         if Instant::now() < next_attempt {
             continue;
@@ -377,12 +422,11 @@ pub(crate) fn run(
             library = crate::library::pending(&root, &dir, now());
             library_total = library.len();
             library_failed = false;
-            badges.scan();
             rescanned = Instant::now();
         }
         if !verified
             || !library.is_empty()
-            || (badges.pending() && !badges.waiting)
+            || (badges.pending() && !badges.waiting())
             || store.lock().unwrap().unlocks.values().any(|u| !u.synced)
             || active.as_ref().is_some_and(|game| {
                 !game.online || (game.ready && game.last_ping.elapsed() >= Duration::from_secs(120))
@@ -441,6 +485,7 @@ pub(crate) fn run(
                     let resolved = call(&mut http, auth, "gameid", &[("m", game.hash.clone())])?;
                     let id = resolved["GameID"].as_u64().ok_or(Failure::Invalid)?;
                     if id == 0 {
+                        badges.clear();
                         let _ = notices.send(Notice::status(
                             game.generation,
                             "No achievements for this ROM",
@@ -476,7 +521,11 @@ pub(crate) fn run(
                         status
                             .cached
                             .fetch_add(1, std::sync::atomic::Ordering::AcqRel);
-                        badges.enqueue(&data);
+                        badges.clear();
+                        if config.badges {
+                            let skip = unlocked_ids(&ids, &store);
+                            badges.enqueue(&data, &skip);
+                        }
                         ping(&mut http, auth, &status, game, &data)?;
                         let _ = prepared.send(Prepared {
                             generation: game.generation,
@@ -505,12 +554,11 @@ pub(crate) fn run(
                         .cached
                         .fetch_add(1, std::sync::atomic::Ordering::AcqRel);
                     match prefetch(&mut http, auth, &dir, &store, &hash, just_acked) {
-                        Ok(game) => {
+                        Ok(_game) => {
                             crate::library::checked(&dir, path, now());
                             status
                                 .cached
                                 .fetch_add(1, std::sync::atomic::Ordering::AcqRel);
-                            badges.enqueue(&game);
                         }
                         Err(Failure::Network) => return Err(Failure::Network),
                         Err(error) => {
@@ -550,21 +598,31 @@ pub(crate) fn run(
         );
         match result {
             Ok(()) => {
-                status.set(if library_failed || badges.waiting {
-                    SyncStatus::Attention
-                } else if !library.is_empty()
-                    || badges.pending()
-                    || store.lock().unwrap().unlocks.values().any(|u| !u.synced)
-                {
-                    SyncStatus::Syncing
-                } else {
-                    SyncStatus::Ready
-                });
+                status.set(
+                    if library_failed
+                        || matches!(badges.error, Some(err) if err != Failure::Network)
+                    {
+                        SyncStatus::Attention
+                    } else if !library.is_empty()
+                        || store.lock().unwrap().unlocks.values().any(|u| !u.synced)
+                    {
+                        SyncStatus::Syncing
+                    } else if badges.error == Some(Failure::Network) {
+                        SyncStatus::Offline
+                    } else if badges.pending() {
+                        SyncStatus::Syncing
+                    } else {
+                        SyncStatus::Ready
+                    },
+                );
                 delay = 30;
                 warned = false;
                 next_attempt = Instant::now() + Duration::from_secs(1);
             }
             Err(error) => {
+                if error == Failure::Network {
+                    http.reset();
+                }
                 status.set(if error == Failure::Network {
                     SyncStatus::Offline
                 } else {
@@ -748,7 +806,14 @@ mod presence_tests {
     }
 }
 
-// A fixed phase split keeps newly discovered badges from moving progress backwards.
+fn unlocked_ids(server: &BTreeSet<u32>, store: &Mutex<Store>) -> BTreeSet<u32> {
+    let mut skip = server.clone();
+    skip.extend(store.lock().unwrap().unlocks.keys().copied());
+    skip
+}
+
+// Metadata-only library sync spans 0..100%; when active-game badges are queued alongside
+// metadata preparation, metadata and badge downloads share 50/50.
 fn cache_progress(
     total: usize,
     remaining: usize,
@@ -756,7 +821,8 @@ fn cache_progress(
     badge_percent: u8,
 ) -> Option<u8> {
     if remaining > 0 {
-        Some((total.saturating_sub(remaining) as u64 * 50 / total.max(1) as u64) as u8)
+        let span = if badges_pending { 50 } else { 100 };
+        Some((total.saturating_sub(remaining) as u64 * span / total.max(1) as u64) as u8)
     } else if badges_pending {
         Some(if total > 0 {
             50 + badge_percent / 2
@@ -770,15 +836,75 @@ fn cache_progress(
 
 #[cfg(test)]
 mod cache_progress_tests {
-    use super::cache_progress;
+    use super::{cache_progress, classify_http_error, classify_transport_error, Failure, Http};
+    use std::io::{Read, Write};
+    use std::net::TcpListener;
+
     #[test]
     fn progress_covers_metadata_then_badges_and_hides_when_finished() {
         assert_eq!(cache_progress(10, 10, false, 100), Some(0));
+        assert_eq!(cache_progress(10, 5, false, 100), Some(50));
         assert_eq!(cache_progress(10, 5, true, 20), Some(25));
         assert_eq!(cache_progress(10, 1, true, 10), Some(45));
         assert_eq!(cache_progress(10, 0, true, 20), Some(60));
         assert_eq!(cache_progress(10, 0, false, 100), None);
         assert_eq!(cache_progress(0, 0, true, 62), Some(62));
         assert_eq!(cache_progress(0, 0, false, 100), None);
+    }
+
+    #[test]
+    fn transport_and_http_errors_distinguish_outages_from_missing_assets() {
+        assert_eq!(
+            classify_transport_error(ureq::Error::Io(std::io::Error::new(
+                std::io::ErrorKind::ConnectionReset,
+                "drop"
+            ))),
+            Failure::Network
+        );
+        assert_eq!(
+            classify_transport_error(ureq::Error::BodyStalled),
+            Failure::Network
+        );
+        assert_eq!(
+            classify_transport_error(ureq::Error::ConnectionFailed),
+            Failure::Network
+        );
+        assert_eq!(
+            classify_transport_error(ureq::Error::HostNotFound),
+            Failure::Network
+        );
+        assert_eq!(
+            classify_transport_error(ureq::Error::LargeResponseHeader(1, 0)),
+            Failure::Invalid
+        );
+        assert_eq!(
+            classify_http_error(ureq::Error::StatusCode(404)),
+            Failure::Invalid
+        );
+        assert_eq!(
+            classify_http_error(ureq::Error::StatusCode(503)),
+            Failure::Network
+        );
+    }
+
+    #[test]
+    fn interrupted_chunked_json_response_is_classified_as_network() {
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+        let server = std::thread::spawn(move || {
+            let (mut stream, _) = listener.accept().unwrap();
+            let mut req = [0u8; 512];
+            let _ = stream.read(&mut req);
+            // Send chunked headers + partial JSON chunk, then drop connection before 0-chunk.
+            let _ = stream.write_all(
+                b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\nContent-Type: application/json\r\n\r\n10\r\n{\"Success\":true,",
+            );
+            let _ = stream.flush();
+        });
+        let mut http = Http::new();
+        let url = format!("http://{addr}/dorequest.php");
+        let err = http.post_to(&url, &[("r", "patch".into())]).unwrap_err();
+        server.join().unwrap();
+        assert_eq!(err, Failure::Network);
     }
 }

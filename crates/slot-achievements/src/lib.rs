@@ -281,6 +281,7 @@ fn run(
     let cached_prepared = prepared_tx.clone();
     let network_status = status.clone();
     status.set(SyncStatus::Syncing);
+    let badges_enabled = config.badges;
     if std::thread::Builder::new()
         .name("slot-ra-http".into())
         .spawn(move || {
@@ -318,7 +319,14 @@ fn run(
                 let Ok(frame) = frames.try_recv() else {
                     break;
                 };
-                evaluate(frame, &mut playing, &store, &notices, &mut unsaved);
+                evaluate(
+                    frame,
+                    &mut playing,
+                    &store,
+                    &notices,
+                    &mut unsaved,
+                    badges_enabled,
+                );
             }
             match controls.try_recv() {
                 Ok(Control::Flush(done)) => {
@@ -456,7 +464,14 @@ fn run(
         }
         match frames.recv_timeout(Duration::from_millis(5)) {
             Ok(frame) => {
-                evaluate(frame, &mut playing, &store, &notices, &mut unsaved);
+                evaluate(
+                    frame,
+                    &mut playing,
+                    &store,
+                    &notices,
+                    &mut unsaved,
+                    badges_enabled,
+                );
             }
             Err(mpsc::RecvTimeoutError::Disconnected) => return,
             Err(mpsc::RecvTimeoutError::Timeout) => {}
@@ -477,6 +492,7 @@ fn evaluate(
     store: &Arc<Mutex<Store>>,
     notices: &mpsc::Sender<Notice>,
     unsaved: &mut BTreeMap<u32, (Unlock, Notice)>,
+    badges_enabled: bool,
 ) {
     if let Some(game) = playing
         .as_mut()
@@ -514,7 +530,9 @@ fn evaluate(
                 };
                 if let Some(achievement) = game.achievements.get(&id) {
                     let notice = Notice {
-                        badge: badges::path(&store.lock().unwrap().dir, &achievement.badge),
+                        badge: badges_enabled
+                            .then(|| badges::path(&store.lock().unwrap().dir, &achievement.badge))
+                            .flatten(),
                         generation: game.generation,
                         title: format!("{} (+{})", achievement.title, achievement.points),
                         detail: achievement.description.clone(),

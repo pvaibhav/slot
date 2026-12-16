@@ -3,13 +3,31 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
-#[derive(Clone, Deserialize, Default)]
+fn default_true() -> bool {
+    true
+}
+
+#[derive(Clone, Deserialize)]
 #[serde(default, deny_unknown_fields)]
 pub(crate) struct Config {
     pub enabled: bool,
     pub username: String,
     pub token: String,
     pub password: String,
+    #[serde(default = "default_true")]
+    pub badges: bool,
+}
+
+impl Default for Config {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            username: String::new(),
+            token: String::new(),
+            password: String::new(),
+            badges: true,
+        }
+    }
 }
 
 impl Config {

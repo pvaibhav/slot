@@ -170,19 +170,20 @@ fn badge_cache_survives_restart_and_repairs_corrupt_images() {
     let path = badges::path(&store.dir, "12345").unwrap();
     let (calls, requests) = mpsc::channel();
     let mut http = Server { calls };
+    let empty = std::collections::BTreeSet::new();
     let mut queue = badges::Queue::new(&store.dir);
-    queue.enqueue(&game());
-    queue.enqueue(&game());
+    queue.enqueue(&game(), &empty);
+    queue.enqueue(&game(), &empty);
     queue.step(&mut http);
     assert!(!queue.pending());
     assert_eq!(requests.try_iter().count(), 1);
     let mut restarted = badges::Queue::new(&store.dir);
-    restarted.enqueue(&game());
+    restarted.enqueue(&game(), &empty);
     assert!(!restarted.pending());
     // Notifications carry a local path even offline, with no network dependency.
     assert_eq!(load_badge(&path).unwrap().width, 2);
     std::fs::write(&path, b"corrupted PNG").unwrap();
-    restarted.enqueue(&game());
+    restarted.enqueue(&game(), &empty);
     restarted.step(&mut http);
     assert!(load_badge(&path).is_some());
     assert!(badges::path(&store.dir, "../../auth").is_none());
@@ -198,11 +199,12 @@ fn a_badge_failure_does_not_hold_up_awards_or_cached_game_data() {
         }
     }
     let root = configured();
-    std::fs::write(root.path().join("Games/GBA/Test.gba"), b"fixture").unwrap();
+    let rom = root.path().join("Games/GBA/Test.gba");
+    std::fs::write(&rom, b"fixture").unwrap();
     let mut store = Store::open(root.path(), "Player").unwrap();
     store
         .record(Unlock {
-            id: 7,
+            id: 99,
             hash: "abcdef".into(),
             earned_at: network::now(),
             synced: false,
@@ -210,9 +212,14 @@ fn a_badge_failure_does_not_hold_up_awards_or_cached_game_data() {
         .unwrap();
     let (calls, _) = mpsc::channel();
     let service = Service::start_with(root.path().into(), NoBadges(Server { calls }));
+    let mut core = service.wrap(Box::new(TestCore {
+        value: 0,
+        console: 5,
+    }));
+    core.load(&rom).unwrap();
     wait_for(|| service.sync_status() == SyncStatus::Attention);
     let store = Store::open(root.path(), "Player").unwrap();
-    assert!(store.unlocks[&7].synced);
+    assert!(store.unlocks[&99].synced);
     let hash = format!("{:x}", md5::compute(b"fixture"));
     assert!(store.dir.join(format!("{hash}.json")).exists());
     assert!(load_badge(&badges::path(&store.dir, "12345").unwrap()).is_none());
@@ -408,9 +415,9 @@ fn an_unopened_library_is_prepared_automatically_without_starting_sessions() {
     wait_for(|| store.dir.join(format!("{hash}.json")).exists());
     wait_for(|| service.sync_status() == SyncStatus::Ready);
     let badge = badges::path(&store.dir, "12345").unwrap();
-    assert_eq!(
-        load_badge(&badge).unwrap().rgba,
-        [40, 120, 200, 255].repeat(4)
+    assert!(
+        load_badge(&badge).is_none(),
+        "unopened library ROM should not eagerly download badge PNGs"
     );
     let (cached, _): (Game, std::collections::BTreeSet<u32>) =
         storage::read(&store.dir.join(format!("{hash}.json"))).unwrap();
@@ -418,6 +425,20 @@ fn an_unopened_library_is_prepared_automatically_without_starting_sessions() {
     let calls: Vec<_> = requests.try_iter().collect();
     assert!(calls.iter().any(|c| c == "unlocks"));
     assert!(!calls.iter().any(|c| c == "startsession"));
+    assert!(!calls.iter().any(|c| c.starts_with("badge:")));
+
+    // Launching the ROM downloads its locked achievement badges on demand.
+    let mut core = service.wrap(Box::new(TestCore {
+        value: 0,
+        console: 5,
+    }));
+    core.load(&rom).unwrap();
+    wait_for(|| load_badge(&badge).is_some() && service.sync_status() == SyncStatus::Ready);
+    assert_eq!(
+        load_badge(&badge).unwrap().rgba,
+        [40, 120, 200, 255].repeat(4)
+    );
+    drop(core);
     wait_for(|| library::pending(root.path(), &store.dir, network::now()).is_empty());
     std::fs::write(&rom, b"changed content, different size").unwrap();
     assert_eq!(
@@ -612,14 +633,29 @@ fn dropped_frames_and_rewinds_reset_partial_hit_counts() {
         });
         let (notices, _) = mpsc::channel();
         let mut unsaved = BTreeMap::new();
-        evaluate(frame(1, 0, 0), &mut playing, &store, &notices, &mut unsaved);
-        evaluate(frame(2, 0, 1), &mut playing, &store, &notices, &mut unsaved);
+        evaluate(
+            frame(1, 0, 0),
+            &mut playing,
+            &store,
+            &notices,
+            &mut unsaved,
+            true,
+        );
+        evaluate(
+            frame(2, 0, 1),
+            &mut playing,
+            &store,
+            &notices,
+            &mut unsaved,
+            true,
+        );
         evaluate(
             frame(if timeline == 0 { 4 } else { 3 }, timeline, 1),
             &mut playing,
             &store,
             &notices,
             &mut unsaved,
+            true,
         );
         assert!(store.lock().unwrap().unlocks.is_empty());
         evaluate(
@@ -628,6 +664,7 @@ fn dropped_frames_and_rewinds_reset_partial_hit_counts() {
             &store,
             &notices,
             &mut unsaved,
+            true,
         );
         evaluate(
             frame(6, timeline, 1),
@@ -635,6 +672,7 @@ fn dropped_frames_and_rewinds_reset_partial_hit_counts() {
             &store,
             &notices,
             &mut unsaved,
+            true,
         );
         evaluate(
             frame(7, timeline, 1),
@@ -642,6 +680,7 @@ fn dropped_frames_and_rewinds_reset_partial_hit_counts() {
             &store,
             &notices,
             &mut unsaved,
+            true,
         );
         assert!(store.lock().unwrap().unlocks.contains_key(&7));
     }
@@ -734,8 +773,22 @@ fn unsaved_unlocks_retry_with_the_original_time_after_storage_recovers() {
     });
     let (notices, received) = mpsc::channel();
     let mut unsaved = BTreeMap::new();
-    evaluate(frame(1, 0, 0), &mut playing, &store, &notices, &mut unsaved);
-    evaluate(frame(2, 0, 1), &mut playing, &store, &notices, &mut unsaved);
+    evaluate(
+        frame(1, 0, 0),
+        &mut playing,
+        &store,
+        &notices,
+        &mut unsaved,
+        true,
+    );
+    evaluate(
+        frame(2, 0, 1),
+        &mut playing,
+        &store,
+        &notices,
+        &mut unsaved,
+        true,
+    );
     assert_eq!(unsaved.len(), 1);
     assert!(store.lock().unwrap().unlocks.is_empty());
     assert!(!received.try_iter().any(|n| n.kind == NoticeKind::Earned));
@@ -760,16 +813,17 @@ fn cache_percentage_counts_unique_badges_and_resumes_from_disk() {
     data.achievements.push(second);
     let (calls, _) = mpsc::channel();
     let mut http = Server { calls };
+    let empty = std::collections::BTreeSet::new();
     let mut queue = badges::Queue::new(&store.dir);
-    queue.enqueue(&data);
-    queue.enqueue(&data);
+    queue.enqueue(&data, &empty);
+    queue.enqueue(&data, &empty);
     assert_eq!(queue.percent(), 0);
     queue.step(&mut http);
     assert_eq!(queue.percent(), 50);
     queue.step(&mut Offline);
     assert_eq!(queue.percent(), 50); // Failures never count as completed downloads.
     let mut restarted = badges::Queue::new(&store.dir);
-    restarted.enqueue(&data);
+    restarted.enqueue(&data, &empty);
     assert_eq!(restarted.percent(), 50);
     restarted.step(&mut http);
     assert_eq!(restarted.percent(), 100);
@@ -1186,4 +1240,189 @@ fn prefetch_reconciles_reset_unlocks_while_keeping_other_games() {
         "prefetched reset achievement 7 remained in unlocks.json"
     );
     assert!(after.unlocks.contains_key(&99));
+}
+
+#[test]
+fn config_badges_false_skips_badge_downloads_for_active_games() {
+    let root = configured();
+    std::fs::write(
+        root.path().join("Config/retroachievements.toml"),
+        "enabled = true\nusername = \"Player\"\npassword = \"secret\"\nbadges = false\n",
+    )
+    .unwrap();
+    let rom = root.path().join("Games/GBA/NoBadges.gba");
+    std::fs::write(&rom, b"no badges ROM").unwrap();
+    let (calls, requests) = mpsc::channel();
+    let service = Service::start_with(root.path().into(), Server { calls });
+    let mut core = service.wrap(Box::new(TestCore {
+        value: 0,
+        console: 5,
+    }));
+    core.load(&rom).unwrap();
+    wait_for(|| {
+        service
+            .take_notice()
+            .is_some_and(|n| n.title.starts_with("Achievements ready"))
+    });
+    wait_for(|| service.sync_status() == SyncStatus::Ready);
+    let store = Store::open(root.path(), "Player").unwrap();
+    let badge = badges::path(&store.dir, "12345").unwrap();
+    assert!(load_badge(&badge).is_none());
+    let seen: Vec<_> = requests.try_iter().collect();
+    assert!(!seen.iter().any(|c| c.starts_with("badge:")));
+}
+
+#[test]
+fn already_unlocked_badges_are_not_downloaded_for_active_games() {
+    struct AlreadyUnlocked(Server);
+    impl network::Transport for AlreadyUnlocked {
+        fn call(&mut self, fields: &[(&str, String)]) -> Result<Value, network::Failure> {
+            let req = fields.iter().find(|(k, _)| *k == "r").unwrap().1.as_str();
+            if req == "startsession" {
+                let _ = self.0.calls.send(req.into());
+                return Ok(
+                    json!({"Success":true,"Unlocks":[{"ID":7,"When":123}],"HardcoreUnlocks":[]}),
+                );
+            }
+            self.0.call(fields)
+        }
+        fn badge(&mut self, name: &str) -> Result<Vec<u8>, network::Failure> {
+            self.0.badge(name)
+        }
+    }
+    let root = configured();
+    let rom = root.path().join("Games/GBA/Unlocked.gba");
+    std::fs::write(&rom, b"unlocked ROM").unwrap();
+    let (calls, requests) = mpsc::channel();
+    let service = Service::start_with(root.path().into(), AlreadyUnlocked(Server { calls }));
+    let mut core = service.wrap(Box::new(TestCore {
+        value: 0,
+        console: 5,
+    }));
+    core.load(&rom).unwrap();
+    wait_for(|| {
+        service
+            .take_notice()
+            .is_some_and(|n| n.title == "Achievements ready (online, softcore)")
+    });
+    wait_for(|| service.sync_status() == SyncStatus::Ready);
+    let store = Store::open(root.path(), "Player").unwrap();
+    assert!(load_badge(&badges::path(&store.dir, "12345").unwrap()).is_none());
+    let seen: Vec<_> = requests.try_iter().collect();
+    assert!(seen.iter().any(|c| c == "startsession"));
+    assert!(!seen.iter().any(|c| c.starts_with("badge:")));
+}
+
+#[test]
+fn badge_network_error_reports_offline_and_recovers_on_reconnect() {
+    struct BadgeOutage {
+        online: Arc<AtomicBool>,
+        resets: Arc<std::sync::atomic::AtomicUsize>,
+        server: Server,
+    }
+    impl network::Transport for BadgeOutage {
+        fn call(&mut self, fields: &[(&str, String)]) -> Result<Value, network::Failure> {
+            self.server.call(fields)
+        }
+        fn badge(&mut self, name: &str) -> Result<Vec<u8>, network::Failure> {
+            if !self.online.load(Ordering::Acquire) {
+                return Err(network::Failure::Network);
+            }
+            self.server.badge(name)
+        }
+        fn reset(&mut self) {
+            self.resets.fetch_add(1, Ordering::AcqRel);
+        }
+    }
+    let root = configured();
+    let rom = root.path().join("Games/GBA/BadgeOutage.gba");
+    std::fs::write(&rom, b"badge outage ROM").unwrap();
+    let online = Arc::new(AtomicBool::new(false));
+    let resets = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let (calls, _) = mpsc::channel();
+    let service = Service::start_with(
+        root.path().into(),
+        BadgeOutage {
+            online: online.clone(),
+            resets: resets.clone(),
+            server: Server { calls },
+        },
+    );
+    let mut core = service.wrap(Box::new(TestCore {
+        value: 0,
+        console: 5,
+    }));
+    core.load(&rom).unwrap();
+    wait_for(|| service.sync_status() == SyncStatus::Offline);
+    let resets_before = resets.load(Ordering::Acquire);
+    assert!(resets_before >= 1);
+
+    online.store(true, Ordering::Release);
+    service.network_available();
+    let store = Store::open(root.path(), "Player").unwrap();
+    let badge = badges::path(&store.dir, "12345").unwrap();
+    wait_for(|| service.sync_status() == SyncStatus::Ready && load_badge(&badge).is_some());
+    assert!(resets.load(Ordering::Acquire) > resets_before);
+}
+
+#[test]
+fn wifi_reconnect_recovers_from_badge_network_error_and_failed_library_items() {
+    struct Flaky {
+        healthy: Arc<AtomicBool>,
+        resets: Arc<std::sync::atomic::AtomicUsize>,
+        server: Server,
+    }
+    impl network::Transport for Flaky {
+        fn call(&mut self, fields: &[(&str, String)]) -> Result<Value, network::Failure> {
+            let req = fields.iter().find(|(k, _)| *k == "r").unwrap().1.as_str();
+            if !self.healthy.load(Ordering::Acquire) && req == "unlocks" {
+                // Simulate a non-Network failure on library prefetch (sets library_failed).
+                return Err(network::Failure::Invalid);
+            }
+            self.server.call(fields)
+        }
+        fn badge(&mut self, name: &str) -> Result<Vec<u8>, network::Failure> {
+            if !self.healthy.load(Ordering::Acquire) {
+                return Err(network::Failure::Network);
+            }
+            self.server.badge(name)
+        }
+        fn reset(&mut self) {
+            self.resets.fetch_add(1, Ordering::AcqRel);
+        }
+    }
+    let root = configured();
+    let active_rom = root.path().join("Games/GBA/Active.gba");
+    let lib_rom = root.path().join("Games/GBA/Library.gba");
+    std::fs::write(&active_rom, b"active ROM").unwrap();
+    std::fs::write(&lib_rom, b"library ROM").unwrap();
+    let healthy = Arc::new(AtomicBool::new(false));
+    let resets = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let (calls, _) = mpsc::channel();
+    let service = Service::start_with(
+        root.path().into(),
+        Flaky {
+            healthy: healthy.clone(),
+            resets: resets.clone(),
+            server: Server { calls },
+        },
+    );
+    let mut core = service.wrap(Box::new(TestCore {
+        value: 0,
+        console: 5,
+    }));
+    core.load(&active_rom).unwrap();
+    wait_for(|| service.sync_status() == SyncStatus::Attention);
+    assert!(resets.load(Ordering::Acquire) >= 1);
+
+    healthy.store(true, Ordering::Release);
+    service.network_available();
+    let store = Store::open(root.path(), "Player").unwrap();
+    let lib_hash = format!("{:x}", md5::compute(b"library ROM"));
+    let badge = badges::path(&store.dir, "12345").unwrap();
+    wait_for(|| {
+        service.sync_status() == SyncStatus::Ready
+            && store.dir.join(format!("{lib_hash}.json")).exists()
+            && load_badge(&badge).is_some()
+    });
 }

@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use crate::network::{Failure, Transport};
-use crate::storage::{self, Game};
+use crate::storage::Game;
 
 pub(crate) const MAX_BYTES: u64 = 128 * 1024;
 
@@ -75,26 +75,24 @@ pub(crate) struct Queue {
     known: BTreeSet<String>,
     pending: VecDeque<String>,
     retry: Instant,
-    pub waiting: bool,
+    pub error: Option<Failure>,
 }
 
 impl Queue {
     pub fn new(dir: &Path) -> Self {
-        let mut queue = Self {
+        Self {
             dir: dir.into(),
             names: BTreeSet::new(),
             known: BTreeSet::new(),
             pending: VecDeque::new(),
             retry: Instant::now(),
-            waiting: false,
-        };
-        queue.scan();
-        queue
+            error: None,
+        }
     }
 
-    pub fn enqueue(&mut self, game: &Game) {
+    pub fn enqueue(&mut self, game: &Game, skip: &BTreeSet<u32>) {
         for achievement in &game.achievements {
-            if achievement.flags != 3 {
+            if achievement.flags != 3 || skip.contains(&achievement.id) {
                 continue;
             }
             let Some(path) = path(&self.dir, &achievement.badge) else {
@@ -108,19 +106,21 @@ impl Queue {
         }
     }
 
-    pub fn scan(&mut self) {
-        for entry in std::fs::read_dir(&self.dir).into_iter().flatten().flatten() {
-            let path = entry.path();
-            let hash = path.file_stem().and_then(|s| s.to_str()).unwrap_or("");
-            if hash.len() == 32
-                && hash.bytes().all(|b| b.is_ascii_hexdigit())
-                && path.extension().is_some_and(|e| e == "json")
-            {
-                if let Ok((game, _)) = storage::read::<(Game, BTreeSet<u32>)>(&path) {
-                    self.enqueue(&game);
-                }
-            }
-        }
+    pub fn clear(&mut self) {
+        self.names.clear();
+        self.known.clear();
+        self.pending.clear();
+        self.error = None;
+        self.retry = Instant::now();
+    }
+
+    pub fn retry_now(&mut self) {
+        self.retry = Instant::now();
+        self.error = None;
+    }
+
+    pub fn waiting(&self) -> bool {
+        self.error.is_some()
     }
 
     pub fn percent(&self) -> u8 {
@@ -154,15 +154,19 @@ impl Queue {
                 slot_store::atomic_write(&target, &bytes).map_err(|_| Failure::Invalid)
             })
         };
-        if result.is_ok() {
-            self.names.remove(&name);
-            if self.pending.is_empty() {
-                self.waiting = false;
+        match result {
+            Ok(()) => {
+                self.names.remove(&name);
+                self.error = None;
             }
-        } else {
-            self.pending.push_back(name);
-            self.waiting = true;
-            self.retry = Instant::now() + Duration::from_secs(30);
+            Err(err) => {
+                if err == Failure::Network {
+                    http.reset();
+                }
+                self.pending.push_back(name);
+                self.error = Some(err);
+                self.retry = Instant::now() + Duration::from_secs(30);
+            }
         }
     }
 }
