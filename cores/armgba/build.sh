@@ -7,7 +7,7 @@ device_cflags="-mcpu=cortex-a53"
 cmake_version="3.28.6"
 
 usage() {
-	echo "usage: $0 stamp COMMIT | build COMMIT TARBALL WORKDIR OUT" >&2
+	echo "usage: $0 stamp COMMIT SUBMODULE | build COMMIT SUBMODULE TARBALL WORKDIR OUT" >&2
 	exit 2
 }
 
@@ -18,8 +18,9 @@ sha256() {
 
 stamp() {
 	echo "commit=$1"
-	echo "source=https://github.com/MagnominusGit/armGBA/archive/$1.tar.gz"
-	echo "recipe=cmake -DCMAKE_BUILD_TYPE=Release, target armgba_libretro"
+	echo "source=https://github.com/Arqulation/arqGBA/archive/$1.tar.gz"
+	echo "submodule=https://github.com/Arqulation/Arqulators/archive/$2.tar.gz"
+	echo "recipe=cmake -DCMAKE_BUILD_TYPE=Release, target arq_gba_libretro"
 	echo "device_cflags=$device_cflags"
 	for p in "$here"/*.patch; do
 		echo "patch=$(basename "$p") sha256:$(sha256 "$p")"
@@ -27,20 +28,27 @@ stamp() {
 }
 
 build() {
-	commit="$1" tarball="$2" work="$3" out="$4"
-	src="$work/armGBA-$commit"
+	commit="$1" submodule="$2" tarball="$3" work="$4" out="$5"
+	src="$work/arqGBA-$commit"
+	cmake_dir="$work/cmake-$cmake_version-linux-$(uname -m)"
 
-	rm -rf "$work"
+	rm -rf "$src" "$work/build"
 	mkdir -p "$work"
 	# The build image has no cmake, and the bullseye package no longer installs.
-	command -v cmake >/dev/null 2>&1 || {
-		curl -fsSL "https://github.com/Kitware/CMake/releases/download/v$cmake_version/cmake-$cmake_version-linux-$(uname -m).tar.gz" |
-			tar -xz -C "$work"
-		PATH="$work/cmake-$cmake_version-linux-$(uname -m)/bin:$PATH"
-	}
+	if ! command -v cmake >/dev/null 2>&1; then
+		if [ ! -x "$cmake_dir/bin/cmake" ]; then
+			rm -rf "$cmake_dir" "$work/cmake.tmp"
+			mkdir -p "$work/cmake.tmp"
+			curl -fsSL "https://github.com/Kitware/CMake/releases/download/v$cmake_version/cmake-$cmake_version-linux-$(uname -m).tar.gz" |
+				tar -xz -C "$work/cmake.tmp"
+			mv "$work/cmake.tmp/cmake-$cmake_version-linux-$(uname -m)" "$cmake_dir"
+			rmdir "$work/cmake.tmp"
+		fi
+		PATH="$cmake_dir/bin:$PATH"
+	fi
 	tar -xzf "$tarball" -C "$work"
-	if [ ! -f "$src/CMakeLists.txt" ]; then
-		echo "$tarball does not hold armGBA-$commit/CMakeLists.txt" >&2
+	if [ ! -f "$src/CMakeLists.txt" ] || [ ! -f "$src/arqulators/CMakeLists.txt" ]; then
+		echo "$tarball does not hold arqGBA-$commit with its arqulators submodule" >&2
 		exit 1
 	fi
 
@@ -50,21 +58,21 @@ build() {
 
 	cmake -S "$src" -B "$work/build" -DCMAKE_BUILD_TYPE=Release \
 		-DCMAKE_C_FLAGS="$device_cflags" -DCMAKE_CXX_FLAGS="$device_cflags"
-	cmake --build "$work/build" --target armgba_libretro -j"$(getconf _NPROCESSORS_ONLN)"
+	cmake --build "$work/build" --target arq_gba_libretro -j"$(getconf _NPROCESSORS_ONLN)"
 
 	mkdir -p "$(dirname "$out")"
-	cp "$work/build/armgba_libretro.so" "$out"
-	stamp "$commit" >"$out.meta"
+	cp "$work/build/arq_gba_libretro.so" "$out"
+	stamp "$commit" "$submodule" >"$out.meta"
 }
 
 case "${1:-}" in
 stamp)
-	[ $# -eq 2 ] && [ -n "$2" ] || usage
-	stamp "$2"
+	[ $# -eq 3 ] && [ -n "$2" ] && [ -n "$3" ] || usage
+	stamp "$2" "$3"
 	;;
 build)
-	[ $# -eq 5 ] && [ -n "$2" ] && [ -n "$3" ] && [ -n "$4" ] && [ -n "$5" ] || usage
-	build "$2" "$3" "$4" "$5"
+	[ $# -eq 6 ] && [ -n "$2" ] && [ -n "$3" ] && [ -n "$4" ] && [ -n "$5" ] && [ -n "$6" ] || usage
+	build "$2" "$3" "$4" "$5" "$6"
 	;;
 *)
 	usage

@@ -248,8 +248,9 @@ fn armgba_round_trips_and_runs_every_game_boy_and_advance_game() {
         Core::Armgba
     );
     assert_eq!(Core::parse("armGBA"), Some(Core::Armgba));
+    assert_eq!(Core::parse("arqGBA"), Some(Core::Armgba));
     assert_eq!(Core::Armgba.as_str(), "armgba");
-    assert_eq!(Core::Armgba.text(), "armGBA");
+    assert_eq!(Core::Armgba.text(), "arqGBA");
     for platform in [Platform::Gba, Platform::Gbav, Platform::Gb, Platform::Gbc] {
         assert!(Core::Armgba.runs(platform), "{platform:?}");
     }

@@ -514,21 +514,38 @@ fn every_chip_name_in_a_board_row_fits_its_chip_with_room_either_side() {
 
 #[test]
 fn the_names_on_a_board_are_one_size() {
+    // Measure cap height on the trailing "A" so descenders ('q' in "arqGBA")
+    // and curved overshoot ('G') do not skew the vertical bounding box.
     let caps = |face: CartFace, blank: &CartFace| {
-        let (_, top, _, bottom) = inked(&face, blank).unwrap();
+        let (left, _, right, _) = inked(&face, blank).unwrap();
+        let start = right - (right - left) / 5;
+        let mut bounds: Option<(u32, u32)> = None;
+        for y in 0..face.h {
+            for x in start..=right {
+                let i = ((y * face.w + x) * 4) as usize;
+                if face.rgba[i..i + 4] == blank.rgba[i..i + 4] {
+                    continue;
+                }
+                bounds = Some(match bounds {
+                    None => (y, y),
+                    Some((t, b)) => (t.min(y), b.max(y)),
+                });
+            }
+        }
+        let (top, bottom) = bounds.unwrap();
         bottom - top
     };
     let blank = chip_face(None);
     assert_eq!(
         caps(chip_face(Some(Core::Mgba)), &blank),
         caps(chip_face(Some(Core::Armgba)), &blank),
-        "mGBA and armGBA are printed at different sizes on the GBA board"
+        "mGBA and arqGBA are printed at different sizes on the GBA board"
     );
     let blank = slot_ui::gb_chip_face(None);
     assert_eq!(
         caps(slot_ui::gb_chip_face(Some(Core::Mgba)), &blank),
         caps(slot_ui::gb_chip_face(Some(Core::Armgba)), &blank),
-        "mGBA and armGBA are printed at different sizes on the Game Boy board"
+        "mGBA and arqGBA are printed at different sizes on the Game Boy board"
     );
 }
 

@@ -8,7 +8,8 @@ vars:
   GPSP_COMMIT: 7b2dd37394e2822110cacef321e9bb291a305b77
   CHEATS_DB_COMMIT: 25da22340889d04bd6e3a8c116d2750af4157d4f
   GAMBATTE_COMMIT: 77f2567d718b8973d02caa2daa8dce4953faf811
-  ARMGBA_COMMIT: df6b2631291f249d54a00dd14f49bc893e438feb
+  ARMGBA_COMMIT: 83fe07bcd8fed3c978d23203b5b4a927c7afb4d7
+  ARQULATORS_COMMIT: bba251512a00b651696b77c15f46d54abb38c24c
   DSPERATE_COMMIT: 0688b410e0fc7f373023a7b4b0eb6caf48ce5f6d
   EXFATPROGS_VERSION: 1.4.3
   EXFATPROGS_SHA256: 4b5052cba6ff9f6dcb1c63eeeac328620472c5b0b3caf3d38e4ada50e75469d3
@@ -562,32 +563,44 @@ tasks:
 
   core:armgba:
     desc: >-
-      Build the aarch64 linux armGBA core from its pinned source archive, which ships beside it
+      Build the aarch64 linux arqGBA core from its pinned source archive, which ships beside it
       as its GPL-2.0 section 3(a) corresponding source
     status:
       - test -f vendor/armgba_libretro.so
       - test -f vendor/armgba-src.tar.gz
       - test "$(cat vendor/armgba-src.sha 2>/dev/null)" = "{{.ARMGBA_COMMIT}}"
-      - test "$(cat vendor/armgba_libretro.so.meta 2>/dev/null)" = "$(sh cores/armgba/build.sh stamp {{.ARMGBA_COMMIT}})"
-      - test "$(cat vendor/armgba-src.meta 2>/dev/null)" = "$(sh cores/armgba/build.sh stamp {{.ARMGBA_COMMIT}})"
+      - test "$(cat vendor/armgba_libretro.so.meta 2>/dev/null)" = "$(sh cores/armgba/build.sh stamp {{.ARMGBA_COMMIT}} {{.ARQULATORS_COMMIT}})"
+      - test "$(cat vendor/armgba-src.meta 2>/dev/null)" = "$(sh cores/armgba/build.sh stamp {{.ARMGBA_COMMIT}} {{.ARQULATORS_COMMIT}})"
     cmds:
       - |
         set -euo pipefail
         mkdir -p vendor
         rm -f vendor/armgba_libretro.so vendor/armgba_libretro.so.meta \
               vendor/armgba-src.tar.gz vendor/armgba-src.sha vendor/armgba-src.meta
-        curl -fsSL -o vendor/armgba-src.tar.gz \
-          "https://github.com/MagnominusGit/armGBA/archive/{{.ARMGBA_COMMIT}}.tar.gz"
-        tar -tzf vendor/armgba-src.tar.gz | grep "^armGBA-{{.ARMGBA_COMMIT}}/CMakeLists.txt$" > /dev/null
+        stage="$(mktemp -d)"
+        trap 'rm -rf "$stage"' EXIT
+        curl -fsSL "https://github.com/Arqulation/arqGBA/archive/{{.ARMGBA_COMMIT}}.tar.gz" \
+          | tar -xz -C "$stage"
+        curl -fsSL "https://github.com/Arqulation/Arqulators/archive/{{.ARQULATORS_COMMIT}}.tar.gz" \
+          | tar -xz -C "$stage"
+        rmdir "$stage/arqGBA-{{.ARMGBA_COMMIT}}/arqulators"
+        mv "$stage/Arqulators-{{.ARQULATORS_COMMIT}}" "$stage/arqGBA-{{.ARMGBA_COMMIT}}/arqulators"
+        COPYFILE_DISABLE=1 tar --no-xattrs -czf vendor/armgba-src.tar.gz -C "$stage" "arqGBA-{{.ARMGBA_COMMIT}}"
+        tar -tzf vendor/armgba-src.tar.gz | grep "^arqGBA-{{.ARMGBA_COMMIT}}/CMakeLists.txt$" > /dev/null
+        tar -tzf vendor/armgba-src.tar.gz | grep "^arqGBA-{{.ARMGBA_COMMIT}}/arqulators/CMakeLists.txt$" > /dev/null
+        if tar -tzf vendor/armgba-src.tar.gz | grep -q "/\._"; then
+          echo "unexpected AppleDouble file in vendor/armgba-src.tar.gz" >&2
+          exit 1
+        fi
       - task: device:sh
         vars:
           CMD: >-
-            sh cores/armgba/build.sh build {{.ARMGBA_COMMIT}} vendor/armgba-src.tar.gz
-            target-device/armgba vendor/armgba_libretro.so
+            sh cores/armgba/build.sh build {{.ARMGBA_COMMIT}} {{.ARQULATORS_COMMIT}}
+            vendor/armgba-src.tar.gz target-device/armgba vendor/armgba_libretro.so
       - file vendor/armgba_libretro.so | grep -q aarch64
       - echo "{{.ARMGBA_COMMIT}}" > vendor/armgba-src.sha
       - cp vendor/armgba_libretro.so.meta vendor/armgba-src.meta
-      - 'echo "built vendor/armgba_libretro.so from vendor/armgba-src.tar.gz @ {{.ARMGBA_COMMIT}}"'
+      - 'echo "built vendor/armgba_libretro.so from vendor/armgba-src.tar.gz @ {{.ARMGBA_COMMIT}} (arqulators {{.ARQULATORS_COMMIT}})"'
 
   core:armgba:update:
     desc: Refetch armGBA's source archive and rebuild the core from it, even if the set is current

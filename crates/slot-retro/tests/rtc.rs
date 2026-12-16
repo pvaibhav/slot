@@ -90,8 +90,8 @@ fn run_rtc_probe(
 ) -> ([u8; 5], Vec<u8>, Vec<u8>) {
     let dir = tempfile::tempdir().unwrap();
     let mut core = LibretroCore::open_with(dylib, dir.path(), dir.path()).unwrap();
-    core.set_option("armgba_clock_source", "real");
-    core.set_option("armgba_gb_boot_rom", "disabled");
+    core.set_option("arq_gba_clock_source", "real");
+    core.set_option("arq_gba_gb_boot_rom", "disabled");
     core.load(rom).unwrap();
     core.load_save_ram(sav).unwrap();
     if let Some(state) = resume {
@@ -113,7 +113,8 @@ fn gbc_rtc_advances_across_resume_and_armgba_to_mgba_transfer() {
     let rom = dir.path().join("rtc.gbc");
     std::fs::write(&rom, mbc3_rtc_rom()).unwrap();
 
-    let mgba = repo_root().join("vendor/mgba_libretro.dylib");
+    let ext = std::env::consts::DLL_EXTENSION;
+    let mgba = repo_root().join(format!("vendor/mgba_libretro.{ext}"));
     if !mgba.exists() {
         eprintln!("no host mGBA core, skipping");
         return;
@@ -130,7 +131,7 @@ fn gbc_rtc_advances_across_resume_and_armgba_to_mgba_transfer() {
 
     let armgba = std::env::var_os("TEST_ARMGBA_DYLIB")
         .map(PathBuf::from)
-        .unwrap_or_else(|| repo_root().join("vendor/armgba_libretro.dylib"));
+        .unwrap_or_else(|| repo_root().join(format!("vendor/armgba_libretro.{ext}")));
     let a_first = armgba.exists().then(|| {
         let r = run_rtc_probe(&armgba, &rom, &sav_2h_ago, None, 120);
         assert!(

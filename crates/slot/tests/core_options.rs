@@ -457,7 +457,7 @@ fn mgba_and_armgba_are_the_cores_with_a_solar_sensor() {
         named,
         [
             (Core::Mgba, Some("mgba_solar_sensor_level")),
-            (Core::Armgba, Some("armgba_solar_sensor")),
+            (Core::Armgba, Some("arq_gba_solar_sensor")),
         ]
     );
 }
@@ -467,28 +467,28 @@ fn armgba_starts_through_the_cards_own_bios_or_straight_into_the_game() {
     let start = |platform, firmware| {
         slot::core::armgba_options(platform, firmware, false)
             .into_iter()
-            .filter(|(key, _)| *key == "armgba_skip_bios" || *key == "armgba_gb_boot_rom")
+            .filter(|(key, _)| *key == "arq_gba_skip_bios" || *key == "arq_gba_gb_boot_rom")
             .collect::<Vec<_>>()
     };
     assert_eq!(
         start(Platform::Gba, true),
-        [("armgba_skip_bios", "disabled")]
+        [("arq_gba_skip_bios", "disabled")]
     );
     assert_eq!(
         start(Platform::Gba, false),
-        [("armgba_skip_bios", "enabled")]
+        [("arq_gba_skip_bios", "enabled")]
     );
     assert_eq!(
         start(Platform::Gbav, false),
-        [("armgba_skip_bios", "enabled")]
+        [("arq_gba_skip_bios", "enabled")]
     );
     assert_eq!(
         start(Platform::Gb, true),
-        [("armgba_gb_boot_rom", "enabled")]
+        [("arq_gba_gb_boot_rom", "enabled")]
     );
     assert_eq!(
         start(Platform::Gbc, false),
-        [("armgba_gb_boot_rom", "disabled")]
+        [("arq_gba_gb_boot_rom", "disabled")]
     );
 }
 
@@ -497,23 +497,23 @@ fn armgba_skips_frames_on_the_audio_buffer_keeps_the_real_clock_and_has_no_resta
     assert_eq!(
         slot::core::armgba_options(Platform::Gba, true, true),
         [
-            ("armgba_frame_skip", "auto"),
-            ("armgba_clock_source", "real"),
-            ("armgba_restart_buttons", "off"),
-            ("armgba_skip_bios", "disabled"),
-            ("armgba_color_correction", "enabled"),
-            ("armgba_link_mode", "separate"),
-            ("armgba_link_port", "cable"),
+            ("arq_gba_frame_skip", "auto"),
+            ("arq_gba_clock_source", "real"),
+            ("arq_gba_restart_buttons", "off"),
+            ("arq_gba_skip_bios", "disabled"),
+            ("arq_gba_color_correction", "enabled"),
+            ("arq_gba_link_mode", "separate"),
+            ("arq_gba_link_port", "cable"),
         ]
     );
     assert_eq!(
         slot::core::armgba_options(Platform::Gbc, false, false),
         [
-            ("armgba_frame_skip", "auto"),
-            ("armgba_clock_source", "real"),
-            ("armgba_restart_buttons", "off"),
-            ("armgba_gb_boot_rom", "disabled"),
-            ("armgba_gb_color_correction", "disabled"),
+            ("arq_gba_frame_skip", "auto"),
+            ("arq_gba_clock_source", "real"),
+            ("arq_gba_restart_buttons", "off"),
+            ("arq_gba_gb_boot_rom", "disabled"),
+            ("arq_gba_gb_color_correction", "disabled"),
         ]
     );
 }
@@ -523,12 +523,12 @@ fn armgba_offers_its_own_cable_on_game_boy_advance_games_only() {
     let link = |platform| {
         slot::core::armgba_options(platform, false, false)
             .into_iter()
-            .filter(|(key, _)| key.starts_with("armgba_link"))
+            .filter(|(key, _)| key.starts_with("arq_gba_link"))
             .collect::<Vec<_>>()
     };
     let cable = [
-        ("armgba_link_mode", "separate"),
-        ("armgba_link_port", "cable"),
+        ("arq_gba_link_mode", "separate"),
+        ("arq_gba_link_port", "cable"),
     ];
     assert_eq!(link(Platform::Gba), cable);
     assert_eq!(link(Platform::Gbav), cable);

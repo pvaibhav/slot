@@ -230,8 +230,8 @@ pub fn colour_option(
         )),
         Core::Armgba => Some((
             match platform.hardware() {
-                Platform::Gb | Platform::Gbc => "armgba_gb_color_correction",
-                _ => "armgba_color_correction",
+                Platform::Gb | Platform::Gbc => "arq_gba_gb_color_correction",
+                _ => "arq_gba_color_correction",
             },
             if on { "enabled" } else { "disabled" },
         )),
@@ -258,7 +258,7 @@ pub fn apply_game_boy_player(
 pub fn sunlight_option(which: Core) -> Option<&'static str> {
     match which {
         Core::Mgba => Some("mgba_solar_sensor_level"),
-        Core::Armgba => Some("armgba_solar_sensor"),
+        Core::Armgba => Some("arq_gba_solar_sensor"),
         Core::Gpsp | Core::Gambatte => None,
         #[cfg(feature = "nds")]
         Core::Dsperate => None,
@@ -277,7 +277,7 @@ pub fn blending_off(which: Core) -> (&'static str, &'static str) {
         Core::Gpsp => ("gpsp_frame_mixing", "disabled"),
         Core::Gambatte => ("gambatte_mix_frames", "disabled"),
         // The switch over all its LCD effects: LCD Scale, under it too, would resize the picture.
-        Core::Armgba => ("armgba_lcd_effects", "disabled"),
+        Core::Armgba => ("arq_gba_lcd_effects", "disabled"),
         #[cfg(feature = "nds")]
         Core::Dsperate => ("dsperate_blending", "off"),
     }
@@ -343,19 +343,19 @@ pub fn armgba_options(
     let game_boy = matches!(platform.hardware(), Platform::Gb | Platform::Gbc);
     let start = match game_boy {
         true => (
-            "armgba_gb_boot_rom",
+            "arq_gba_gb_boot_rom",
             if firmware { "enabled" } else { "disabled" },
         ),
         false => (
-            "armgba_skip_bios",
+            "arq_gba_skip_bios",
             if firmware { "disabled" } else { "enabled" },
         ),
     };
     let mut options = vec![
-        ("armgba_frame_skip", "auto"),
-        ("armgba_clock_source", "real"),
+        ("arq_gba_frame_skip", "auto"),
+        ("arq_gba_clock_source", "real"),
         // slot reports L, R and Start, so L + R + Start held would restart the game under it.
-        ("armgba_restart_buttons", "off"),
+        ("arq_gba_restart_buttons", "off"),
         start,
     ];
     options.extend(colour_option(Core::Armgba, platform, colour));
@@ -363,8 +363,8 @@ pub fn armgba_options(
         // Separate offers the cable from the moment the game loads, so a link needs no reload;
         // until a session starts the console has nothing on its port, as with Link Mode Off.
         options.extend([
-            ("armgba_link_mode", "separate"),
-            ("armgba_link_port", "cable"),
+            ("arq_gba_link_mode", "separate"),
+            ("arq_gba_link_port", "cable"),
         ]);
     }
     options
@@ -490,7 +490,7 @@ mod tests {
         assert_eq!(blending_off(Core::Gpsp), ("gpsp_frame_mixing", "disabled"));
         assert_eq!(
             blending_off(Core::Armgba),
-            ("armgba_lcd_effects", "disabled")
+            ("arq_gba_lcd_effects", "disabled")
         );
     }
 
@@ -514,15 +514,15 @@ mod tests {
         );
         assert_eq!(
             colour_option(Core::Armgba, Platform::Gbav, true),
-            Some(("armgba_color_correction", "enabled"))
+            Some(("arq_gba_color_correction", "enabled"))
         );
         assert_eq!(
             colour_option(Core::Armgba, Platform::Gb, true),
-            Some(("armgba_gb_color_correction", "enabled"))
+            Some(("arq_gba_gb_color_correction", "enabled"))
         );
         assert_eq!(
             colour_option(Core::Armgba, Platform::Gbc, false),
-            Some(("armgba_gb_color_correction", "disabled"))
+            Some(("arq_gba_gb_color_correction", "disabled"))
         );
     }
 

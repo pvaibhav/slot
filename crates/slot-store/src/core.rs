@@ -48,7 +48,7 @@ impl Core {
             Core::Mgba => "mGBA",
             Core::Gpsp => "gpSP",
             Core::Gambatte => "Gambatte",
-            Core::Armgba => "armGBA",
+            Core::Armgba => "arqGBA",
             #[cfg(feature = "nds")]
             Core::Dsperate => "DSperate",
         }
@@ -59,7 +59,7 @@ impl Core {
             "mgba" => Some(Core::Mgba),
             "gpsp" => Some(Core::Gpsp),
             "gambatte" => Some(Core::Gambatte),
-            "armgba" => Some(Core::Armgba),
+            "armgba" | "arqgba" => Some(Core::Armgba),
             #[cfg(feature = "nds")]
             "dsperate" => Some(Core::Dsperate),
             _ => None,
