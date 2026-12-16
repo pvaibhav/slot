@@ -2135,3 +2135,18 @@ fn battery_display_steps_through_its_three_choices_and_is_saved() {
         Some(QuickValue::Percentage)
     );
 }
+
+#[test]
+fn light_theme_quick_menu_uses_light_status_ink_on_single_panel() {
+    let (_d, mut a, _) = on_carousel_with(SlotState {
+        appearance: Appearance::Light,
+        ..SlotState::default()
+    });
+    assert_eq!(a.status_ink(), slot_ui::footer_ink(true));
+    a.apply(Action::QuickMenu);
+    assert!(matches!(a.phase(), Phase::QuickMenu { .. }));
+    assert_eq!(a.status_ink(), slot_ui::footer_ink(false));
+    press(&mut a, Btn::B);
+    assert!(matches!(a.phase(), Phase::Shelf));
+    assert_eq!(a.status_ink(), slot_ui::footer_ink(true));
+}

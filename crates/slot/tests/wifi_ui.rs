@@ -4,6 +4,7 @@ use std::sync::{Arc, Mutex, MutexGuard};
 
 use common::{app_booting_at, tmp_root_with_carts, CLOCK_IS_SET};
 use slot::app::{App, Phase};
+use slot::link_radio::{RadioJob, RadioJobs};
 use slot::update::{UpdateEvent, UpdateJob, UpdateJobs};
 use slot::wifi::{Backend, Cmd, Fake, Wifi};
 use slot_input::{Action, Btn};
@@ -532,4 +533,110 @@ fn an_edit_left_behind_network_time_is_dropped() {
     a.apply(Action::GbaDown(Btn::A));
     a.confirm_clock();
     assert_eq!(clock.get(), CLOCK_IS_SET);
+}
+
+#[derive(Clone, Default)]
+struct RadioSpy(Arc<Mutex<Vec<RadioJob>>>);
+
+impl RadioJobs for RadioSpy {
+    fn ask(&mut self, job: RadioJob) {
+        self.0.lock().unwrap().push(job);
+    }
+
+    fn warmed(&self) -> bool {
+        false
+    }
+}
+
+#[test]
+fn ejecting_a_solo_cart_keeps_wifi_up_without_stopping_link_radio() {
+    let _g = serial();
+    let (_d, mut a, _log) = on_shelf();
+    let radio = RadioSpy::default();
+    a.set_radio_jobs(Box::new(radio.clone()));
+    join_home(&mut a);
+    assert!(a.wifi_up());
+
+    a.apply(Action::Insert);
+    a.on_core_ready();
+    for _ in 0..120 {
+        a.update(1.0 / 60.0);
+    }
+    assert!(matches!(a.phase(), Phase::Playing { .. }));
+    assert!(a.wifi_up());
+
+    a.apply(Action::Eject);
+    for _ in 0..120 {
+        a.update(1.0 / 60.0);
+    }
+    assert!(matches!(a.phase(), Phase::Shelf));
+    assert!(
+        !radio.0.lock().unwrap().contains(&RadioJob::Down),
+        "solo eject asked RadioJob::Down: {:?}",
+        radio.0.lock().unwrap()
+    );
+    assert!(a.wifi().held);
+    assert!(a.wifi_up());
+}
+
+#[test]
+fn ejecting_after_cancelled_link_menu_with_wifi_off_reblocks_radio() {
+    let _g = serial();
+    let fake = Fake::demo();
+    let blocked = fake.blocked.clone();
+    let (_d, mut a, log) = booted_off(fake);
+    let radio = RadioSpy::default();
+    a.set_radio_jobs(Box::new(radio.clone()));
+    settle(&mut a);
+    assert_eq!(count(&log, "block"), 1);
+
+    a.apply(Action::Insert);
+    a.on_core_ready();
+    for _ in 0..120 {
+        a.update(1.0 / 60.0);
+    }
+    assert!(matches!(a.phase(), Phase::Playing { .. }));
+
+    a.apply(Action::GameMenu);
+    assert!(a.game_menu_open());
+    assert!(radio.0.lock().unwrap().contains(&RadioJob::Warm));
+    blocked.store(false, std::sync::atomic::Ordering::SeqCst);
+
+    press(&mut a, Btn::B);
+    assert!(!a.game_menu_open());
+
+    a.apply(Action::Eject);
+    for _ in 0..120 {
+        a.update(1.0 / 60.0);
+    }
+    assert!(matches!(a.phase(), Phase::Shelf));
+    assert!(blocked.load(std::sync::atomic::Ordering::SeqCst));
+    assert_eq!(count(&log, "block"), 2);
+}
+
+#[test]
+fn ejecting_a_linked_cart_still_tears_down_link_radio() {
+    let _g = serial();
+    let (_d, mut a, _log) = on_shelf();
+    let radio = RadioSpy::default();
+    a.set_radio_jobs(Box::new(radio.clone()));
+    a.apply(Action::Insert);
+    a.on_core_ready();
+    for _ in 0..120 {
+        a.update(1.0 / 60.0);
+    }
+    assert!(matches!(a.phase(), Phase::Playing { .. }));
+    a.begin_link(0);
+    assert!(a.link_active());
+
+    a.apply(Action::Eject);
+    assert!(!a.link_active());
+    for _ in 0..120 {
+        a.update(1.0 / 60.0);
+    }
+    assert!(
+        radio.0.lock().unwrap().contains(&RadioJob::Down),
+        "linked eject did not ask RadioJob::Down: {:?}",
+        radio.0.lock().unwrap()
+    );
 }

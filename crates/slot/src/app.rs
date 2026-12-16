@@ -4926,14 +4926,18 @@ impl App {
         self.state.ff_speed != 0 && !self.link_active()
     }
 
-    pub fn end_link(&mut self) {
-        let live = self.link.is_some();
+    fn clear_link_state(&mut self) {
         self.ble_off();
         self.end_switch();
         self.join_target = None;
         self.link = None;
         self.link_player = None;
         self.sync_link_badge();
+    }
+
+    pub fn end_link(&mut self) {
+        let live = self.link.is_some();
+        self.clear_link_state();
         self.radio_bye = Some(self.now() + RADIO_BYE_MS);
         if !live {
             self.radio_down();
@@ -5241,6 +5245,7 @@ impl App {
     pub fn status_ink(&self) -> [u8; 3] {
         match self.phase {
             Phase::Playing { .. } | Phase::Polaroids { .. } => footer_ink(false),
+            Phase::QuickMenu { .. } if !self.two_panels => footer_ink(false),
             _ => footer_ink(self.light()),
         }
     }
@@ -11155,7 +11160,14 @@ impl App {
             Phase::Playing { cart } | Phase::Inserting { cart, .. } => std::mem::take(cart),
             _ => return,
         };
-        self.end_link();
+        if self.link_active() || self.starting.is_some() {
+            self.end_link();
+        } else {
+            self.clear_link_state();
+            if self.state.wifi_off {
+                self.wifi_send(crate::wifi::Cmd::PowerOff);
+            }
+        }
         self.close_game_menu();
         self.flush_eject(&cart);
         self.pending = None;
