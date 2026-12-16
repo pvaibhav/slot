@@ -215,6 +215,12 @@ grep -q 'block wifi' "$TMP/rfkill.log" || fail "wifi off did not block wifi"
 reset yes
 run absent bt up && rc=0 || rc=$?
 [ "$rc" = 0 ] || fail "bt up exited $rc"
+# rtk_hciattach runs in the background; wait for the fake binary to flush its log.
+n=0
+while [ ! -s "$TMP/hciattach.log" ] && [ "$n" -lt 40 ]; do
+	sleep 0.05
+	n=$((n + 1))
+done
 grep -q 'unblock bluetooth' "$TMP/rfkill.log" || fail "bt up did not unblock bluetooth"
 grep -q 'hci0 up' "$TMP/hciconfig.log" || fail "bt up did not raise hci0"
 grep -q 'ttyS1 rtk_h5' "$TMP/hciattach.log" || fail "bt up did not attach the controller"
