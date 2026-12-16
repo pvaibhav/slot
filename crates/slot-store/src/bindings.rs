@@ -23,6 +23,12 @@ pub enum Device {
     R2,
     Select,
     Start,
+    L3,
+    R3,
+    RStickUp,
+    RStickDown,
+    RStickLeft,
+    RStickRight,
 }
 
 impl Device {
@@ -30,7 +36,7 @@ impl Device {
         matches!(self, Device::Select | Device::Start)
     }
 
-    pub const ALL: [Device; 14] = [
+    pub const ALL: [Device; 20] = [
         Device::Up,
         Device::Down,
         Device::Left,
@@ -45,6 +51,12 @@ impl Device {
         Device::R2,
         Device::Select,
         Device::Start,
+        Device::L3,
+        Device::R3,
+        Device::RStickUp,
+        Device::RStickDown,
+        Device::RStickLeft,
+        Device::RStickRight,
     ];
 
     pub fn key(self) -> &'static str {
@@ -63,6 +75,12 @@ impl Device {
             Device::R2 => "r2",
             Device::Select => "select",
             Device::Start => "start",
+            Device::L3 => "l3",
+            Device::R3 => "r3",
+            Device::RStickUp => "rstick_up",
+            Device::RStickDown => "rstick_down",
+            Device::RStickLeft => "rstick_left",
+            Device::RStickRight => "rstick_right",
         }
     }
 
@@ -82,6 +100,12 @@ impl Device {
             Device::R2 => "R2",
             Device::Select => "SELECT",
             Device::Start => "START",
+            Device::L3 => "L3",
+            Device::R3 => "R3",
+            Device::RStickUp => "RS UP",
+            Device::RStickDown => "RS DOWN",
+            Device::RStickLeft => "RS LEFT",
+            Device::RStickRight => "RS RIGHT",
         }
     }
 

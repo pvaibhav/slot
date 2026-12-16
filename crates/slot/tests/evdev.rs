@@ -413,6 +413,244 @@ fn only_the_skus_nextui_lists_with_a_left_stick_have_one() {
 }
 
 #[test]
+fn l3_and_r3_map_on_baseos_and_are_wanted() {
+    assert_eq!(Keymap::BaseOs.btn(0x139), Some(Btn::L3));
+    assert_eq!(Keymap::BaseOs.btn(0x13c), Some(Btn::R3));
+    assert_eq!(
+        decode(&packet(EV_KEY, 0x139, 1)).and_then(to_raw),
+        Some(RawEvent::Down(Btn::L3))
+    );
+    assert_eq!(
+        decode(&packet(EV_KEY, 0x13c, 0)).and_then(to_raw),
+        Some(RawEvent::Up(Btn::R3))
+    );
+    let d = tempfile::tempdir().unwrap();
+    let (dev, sys) = (d.path().join("dev/input"), d.path().join("sys/class/input"));
+    write(&dev.join("event0"), "");
+    write(&sys.join("event0/device/name"), "thumb-keys\n");
+    let mut words = [0u64; 8];
+    for code in [0x139usize, 0x13c] {
+        words[code / 64] |= 1u64 << (code % 64);
+    }
+    let mask = words
+        .iter()
+        .rev()
+        .map(|w| format!("{w:x}"))
+        .collect::<Vec<_>>()
+        .join(" ");
+    write(
+        &sys.join("event0/device/capabilities/key"),
+        &format!("{mask}\n"),
+    );
+    assert_eq!(pick_devices(&dev, &sys).len(), 1);
+}
+
+fn syn() -> slot::input::evdev::Ev {
+    slot::input::evdev::Ev {
+        kind: slot::input::evdev::EV_SYN,
+        code: slot::input::evdev::SYN_REPORT,
+        value: 0,
+    }
+}
+
+#[test]
+fn the_right_stick_presses_its_dominant_cardinal_direction_on_syn_report() {
+    let mut hat = slot::input::evdev::Hat::default();
+    hat.enable_right_stick(true);
+    assert!(hat.feed(abs(0x05, -1500)).is_empty());
+    assert!(hat.feed(syn()).is_empty());
+    assert!(hat.feed(abs(0x05, -3000)).is_empty());
+    assert_eq!(hat.feed(syn()), vec![RawEvent::Down(Btn::RStickUp)]);
+    // Diagonal wobble still dominated by Y must not fire a second direction.
+    assert!(hat.feed(abs(0x04, 2200)).is_empty());
+    assert!(hat.feed(syn()).is_empty());
+    // Rolling further into X switches cleanly from Up to Right.
+    assert!(hat.feed(abs(0x04, 3800)).is_empty());
+    assert_eq!(
+        hat.feed(syn()),
+        vec![
+            RawEvent::Up(Btn::RStickUp),
+            RawEvent::Down(Btn::RStickRight)
+        ]
+    );
+    // Swinging end-to-end on X releases Right before pressing Left.
+    assert!(hat.feed(abs(0x05, 0)).is_empty());
+    assert!(hat.feed(abs(0x04, -4096)).is_empty());
+    assert_eq!(
+        hat.feed(syn()),
+        vec![
+            RawEvent::Up(Btn::RStickRight),
+            RawEvent::Down(Btn::RStickLeft)
+        ]
+    );
+    assert!(hat.feed(abs(0x04, 100)).is_empty());
+    assert_eq!(hat.feed(syn()), vec![RawEvent::Up(Btn::RStickLeft)]);
+    // Extreme signed minimum must not overflow.
+    assert!(hat.feed(abs(0x05, i32::MIN)).is_empty());
+    assert_eq!(hat.feed(syn()), vec![RawEvent::Down(Btn::RStickUp)]);
+    assert!(hat.feed(abs(0x05, 0)).is_empty());
+    assert_eq!(hat.feed(syn()), vec![RawEvent::Up(Btn::RStickUp)]);
+}
+
+#[test]
+fn diagonal_right_stick_entry_and_release_emit_no_spurious_direction_in_either_axis_order() {
+    // X before Y on entry, Y before X on release.
+    let mut hat = slot::input::evdev::Hat::default();
+    hat.enable_right_stick(true);
+    assert!(hat.feed(abs(0x04, 2300)).is_empty());
+    assert!(hat.feed(abs(0x05, -3800)).is_empty());
+    assert_eq!(hat.feed(syn()), vec![RawEvent::Down(Btn::RStickUp)]);
+    assert!(hat.feed(abs(0x05, 0)).is_empty());
+    assert!(hat.feed(abs(0x04, 0)).is_empty());
+    assert_eq!(hat.feed(syn()), vec![RawEvent::Up(Btn::RStickUp)]);
+
+    // Y before X on entry, X before Y on release.
+    assert!(hat.feed(abs(0x05, -3800)).is_empty());
+    assert!(hat.feed(abs(0x04, 2300)).is_empty());
+    assert_eq!(hat.feed(syn()), vec![RawEvent::Down(Btn::RStickUp)]);
+    assert!(hat.feed(abs(0x04, 0)).is_empty());
+    assert!(hat.feed(abs(0x05, 0)).is_empty());
+    assert_eq!(hat.feed(syn()), vec![RawEvent::Up(Btn::RStickUp)]);
+}
+
+#[test]
+fn right_stick_hysteresis_holds_through_jitter_and_blocks_sub_deadzone_switch() {
+    let mut hat = slot::input::evdev::Hat::default();
+    hat.enable_right_stick(true);
+    assert!(hat.feed(abs(0x05, -2500)).is_empty());
+    assert_eq!(hat.feed(syn()), vec![RawEvent::Down(Btn::RStickUp)]);
+    // Dropping to -1800 (between release=1536 and engage=2048) stays held.
+    assert!(hat.feed(abs(0x05, -1800)).is_empty());
+    assert!(hat.feed(syn()).is_empty());
+    // Dropping below release threshold lets go.
+    assert!(hat.feed(abs(0x05, -1500)).is_empty());
+    assert_eq!(hat.feed(syn()), vec![RawEvent::Up(Btn::RStickUp)]);
+    // Re-engaging at -1800 does nothing because it is below engage=2048.
+    assert!(hat.feed(abs(0x05, -1800)).is_empty());
+    assert!(hat.feed(syn()).is_empty());
+    // Tilting X to 1800 while Y returns to 0 cannot engage Right below engage=2048.
+    assert!(hat.feed(abs(0x05, -2500)).is_empty());
+    assert_eq!(hat.feed(syn()), vec![RawEvent::Down(Btn::RStickUp)]);
+    assert!(hat.feed(abs(0x05, 0)).is_empty());
+    assert!(hat.feed(abs(0x04, 1800)).is_empty());
+    assert_eq!(hat.feed(syn()), vec![RawEvent::Up(Btn::RStickUp)]);
+}
+
+#[test]
+fn left_stick_dpad_and_right_stick_operate_independently() {
+    let mut hat = slot::input::evdev::Hat::default();
+    hat.steer_with_stick(true);
+    hat.enable_right_stick(true);
+    assert_eq!(hat.feed(abs(0x11, -1)), vec![RawEvent::Down(Btn::Up)]);
+    assert!(hat.feed(abs(0x04, 3000)).is_empty());
+    assert_eq!(hat.feed(syn()), vec![RawEvent::Down(Btn::RStickRight)]);
+    assert_eq!(hat.feed(abs(0x02, -3000)), vec![RawEvent::Down(Btn::Left)]);
+    assert!(hat.feed(abs(0x04, 0)).is_empty());
+    assert_eq!(hat.feed(syn()), vec![RawEvent::Up(Btn::RStickRight)]);
+    assert_eq!(hat.feed(abs(0x11, 0)), vec![RawEvent::Up(Btn::Up)]);
+    assert_eq!(hat.feed(abs(0x02, 0)), vec![RawEvent::Up(Btn::Left)]);
+}
+
+#[test]
+fn with_the_right_stick_off_it_presses_nothing_and_releases_when_disabled() {
+    let mut hat = slot::input::evdev::Hat::default();
+    assert!(hat.feed(abs(0x04, 4096)).is_empty());
+    assert!(hat.feed(abs(0x05, -4096)).is_empty());
+    assert!(hat.feed(syn()).is_empty());
+
+    hat.enable_right_stick(true);
+    assert!(hat.feed(abs(0x04, 4096)).is_empty());
+    assert_eq!(hat.feed(syn()), vec![RawEvent::Down(Btn::RStickRight)]);
+    hat.enable_right_stick(false);
+    assert_eq!(
+        hat.feed(abs(0x04, 4000)),
+        vec![RawEvent::Up(Btn::RStickRight)]
+    );
+    assert!(hat.feed(syn()).is_empty());
+    assert!(hat.feed(abs(0x04, 4096)).is_empty());
+    assert!(hat.feed(syn()).is_empty());
+}
+
+#[test]
+fn device_input_reads_l3_r3_and_right_stick_packets_when_enabled() {
+    use slot_input::InputSource;
+    let d = input_tree();
+    let card = tempfile::tempdir().unwrap();
+    let mut stream = Vec::new();
+    stream.extend_from_slice(&packet(EV_KEY, 0x139, 1));
+    stream.extend_from_slice(&packet(EV_SYN, 0, 0));
+    stream.extend_from_slice(&packet(EV_KEY, 0x139, 0));
+    stream.extend_from_slice(&packet(EV_SYN, 0, 0));
+    stream.extend_from_slice(&packet(slot::input::evdev::EV_ABS, 0x04, 2300));
+    stream.extend_from_slice(&packet(slot::input::evdev::EV_ABS, 0x05, -3800));
+    stream.extend_from_slice(&packet(EV_SYN, 0, 0));
+    stream.extend_from_slice(&packet(slot::input::evdev::EV_ABS, 0x05, 0));
+    stream.extend_from_slice(&packet(slot::input::evdev::EV_ABS, 0x04, 0));
+    stream.extend_from_slice(&packet(EV_SYN, 0, 0));
+    fs::write(d.path().join("dev/input/event1"), &stream).unwrap();
+
+    let mut input = slot::input::DeviceInput::open_in_with(
+        Keymap::BaseOs,
+        true,
+        &d.path().join("dev/input"),
+        &d.path().join("sys/class/input"),
+        card.path(),
+        false,
+    );
+    let mut got = Vec::new();
+    for _ in 0..50 {
+        got.extend(input.poll(0));
+        if got.len() >= 4 {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    assert_eq!(
+        got,
+        vec![
+            RawEvent::Down(Btn::L3),
+            RawEvent::Up(Btn::L3),
+            RawEvent::Down(Btn::RStickUp),
+            RawEvent::Up(Btn::RStickUp),
+        ]
+    );
+}
+
+#[test]
+fn only_the_dual_stick_h700_skus_have_a_right_stick() {
+    use slot::input::evdev::has_right_stick;
+    for t in ["rg34xxsp", "rg35xxh", "rg35xxpro", "rg40xxh", "rgcubexx"] {
+        assert!(has_right_stick(t), "{t}");
+        assert!(Keymap::BaseOs.has_right_stick(t), "{t}");
+        assert!(!Keymap::DsOs.has_right_stick(t), "{t}");
+    }
+    for t in [
+        "rg40xxv",
+        "rgsp",
+        "rg35xxsp",
+        "rg35xxplus",
+        "rg34xx",
+        "rg28xx",
+        "",
+    ] {
+        assert!(!has_right_stick(t), "{t}");
+        assert!(!Keymap::BaseOs.has_right_stick(t), "{t}");
+    }
+}
+
+#[test]
+fn right_stick_axes_are_traced_as_rsx_and_rsy_on_baseos() {
+    let rsx = slot::input::trace::event_line(Keymap::BaseOs, "event1", 9, abs(0x04, 3000));
+    assert!(rsx.contains("rsx"), "{rsx}");
+    assert!(!rsx.contains("ignored"), "{rsx}");
+    let rsy = slot::input::trace::event_line(Keymap::BaseOs, "event1", 9, abs(0x05, -3000));
+    assert!(rsy.contains("rsy"), "{rsy}");
+    assert!(!rsy.contains("ignored"), "{rsy}");
+    let ds = slot::input::trace::event_line(Keymap::DsOs, "event1", 9, abs(0x04, 3000));
+    assert!(ds.contains("ignored"), "{ds}");
+}
+
+#[test]
 fn held_bits_map_to_buttons() {
     let mut bits = vec![0u8; 0x300 / 8 + 1];
     for code in [0x136u16, 0x137, 0x13a, 0x13b, 0x1ff] {

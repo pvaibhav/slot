@@ -61,6 +61,8 @@ pub fn event_line(keymap: Keymap, node: &str, ms: u128, ev: Ev) -> String {
         EV_ABS if ev.code == ABS_HAT0Y => "hat0y".to_string(),
         EV_ABS if ev.code == keymap.stick_axes()[0] => "lsx".to_string(),
         EV_ABS if ev.code == keymap.stick_axes()[1] => "lsy".to_string(),
+        EV_ABS if keymap.right_stick_axes().is_some_and(|a| ev.code == a[0]) => "rsx".to_string(),
+        EV_ABS if keymap.right_stick_axes().is_some_and(|a| ev.code == a[1]) => "rsy".to_string(),
         _ => "ignored".to_string(),
     };
     format!(

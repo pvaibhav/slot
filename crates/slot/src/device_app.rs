@@ -93,7 +93,7 @@ pub fn run() {
     slot::boot_time::mark("faces");
     frontend.upload_bezel(&mut compositor, window);
     slot::boot_time::mark("bezel");
-    let mut input = DeviceInput::open(keymap, &root);
+    let mut input = DeviceInput::open(keymap, keymap.has_right_stick(&target), &root);
     slot::boot_time::mark("input");
     if slot::kid::unlock_chord(input.held_at_open()) {
         frontend.app_mut().unlock_kid_mode();

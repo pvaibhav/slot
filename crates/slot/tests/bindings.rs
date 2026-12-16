@@ -982,3 +982,158 @@ fn reset_all_on_the_collections_page_leaves_the_shelf_page_alone() {
         Binding::plain(Device::X)
     );
 }
+
+#[test]
+fn l3_r3_and_right_stick_capture_in_controls_and_trigger_shortcuts() {
+    let d = shelf_card();
+    let (mut s, mut now) = on_shelf(d.path());
+
+    // Pressing unbound L3, R3, and right-stick directions on the shelf does nothing.
+    let initial_shelf = s.app().shelf_platform_name().map(str::to_string);
+    for btn in [
+        Btn::L3,
+        Btn::R3,
+        Btn::RStickUp,
+        Btn::RStickDown,
+        Btn::RStickLeft,
+        Btn::RStickRight,
+    ] {
+        tap(&mut s, &mut now, btn);
+    }
+    assert!(matches!(s.app().phase(), Phase::Shelf));
+    assert_eq!(s.app().quick_menu(), None);
+    assert_eq!(s.app().shelf_platform_name(), initial_shelf.as_deref());
+
+    // Open Controls -> Shortcuts and bind L3, R3, and right stick directions.
+    to_shortcuts(&mut s, &mut now);
+    assert_eq!(s.app().quick_menu(), Some(QuickRow::ScSave));
+    tap(&mut s, &mut now, Btn::A);
+    assert!(s.app().capturing());
+    step(&mut s, &mut now, &[RawEvent::Down(Btn::RStickUp)]);
+    step(&mut s, &mut now, &[RawEvent::Up(Btn::RStickUp)]);
+    assert!(!s.app().capturing());
+
+    common::reach(
+        &mut s,
+        QuickRow::ScLoad,
+        |s| s.app().quick_menu(),
+        |s| tap(s, &mut now, Btn::Down),
+    );
+    tap(&mut s, &mut now, Btn::A);
+    step(&mut s, &mut now, &[RawEvent::Down(Btn::RStickDown)]);
+    step(&mut s, &mut now, &[RawEvent::Up(Btn::RStickDown)]);
+    assert!(!s.app().capturing());
+
+    common::reach(
+        &mut s,
+        QuickRow::ScScreenshot,
+        |s| s.app().quick_menu(),
+        |s| tap(s, &mut now, Btn::Down),
+    );
+    tap(&mut s, &mut now, Btn::A);
+    step(&mut s, &mut now, &[RawEvent::Down(Btn::R3)]);
+    step(&mut s, &mut now, &[RawEvent::Up(Btn::R3)]);
+    assert!(!s.app().capturing());
+
+    common::reach(
+        &mut s,
+        QuickRow::ScBrightUp,
+        |s| s.app().quick_menu(),
+        |s| tap(s, &mut now, Btn::Down),
+    );
+    tap(&mut s, &mut now, Btn::A);
+    step(&mut s, &mut now, &[RawEvent::Down(Btn::L3)]);
+    step(&mut s, &mut now, &[RawEvent::Up(Btn::L3)]);
+    assert!(!s.app().capturing());
+
+    common::reach(
+        &mut s,
+        QuickRow::ScFastForward,
+        |s| s.app().quick_menu(),
+        |s| tap(s, &mut now, Btn::Down),
+    );
+    tap(&mut s, &mut now, Btn::A);
+    step(&mut s, &mut now, &[RawEvent::Down(Btn::Select)]);
+    step(&mut s, &mut now, &[RawEvent::Down(Btn::RStickRight)]);
+    step(&mut s, &mut now, &[RawEvent::Up(Btn::RStickRight)]);
+    step(&mut s, &mut now, &[RawEvent::Up(Btn::Select)]);
+    assert!(!s.app().capturing());
+
+    let saved = read_shortcuts(d.path());
+    assert_eq!(
+        saved.get(Shortcut::SaveState),
+        Binding::plain(Device::RStickUp)
+    );
+    assert_eq!(
+        saved.get(Shortcut::LoadState),
+        Binding::plain(Device::RStickDown)
+    );
+    assert_eq!(saved.get(Shortcut::Screenshot), Binding::plain(Device::R3));
+    assert_eq!(
+        saved.get(Shortcut::BrightnessUp),
+        Binding::plain(Device::L3)
+    );
+    assert_eq!(
+        saved.get(Shortcut::FastForward),
+        Binding::with(Modifier::Select, Device::RStickRight)
+    );
+
+    let texts = s.app().binding_texts();
+    for want in ["RS UP", "RS DOWN", "R3", "L3", "SEL+RS RIGHT"] {
+        assert!(
+            texts.iter().any(|t| t == want),
+            "missing {want} in {texts:?}"
+        );
+    }
+
+    // Back to the shelf and trigger the L3 brightness-up shortcut directly.
+    for _ in 0..3 {
+        tap(&mut s, &mut now, Btn::B);
+    }
+    assert!(matches!(s.app().phase(), Phase::Shelf));
+    s.app_mut().apply(Action::BrightnessDown);
+    let before = s.app().brightness();
+    tap(&mut s, &mut now, Btn::L3);
+    assert_eq!(
+        s.app().brightness(),
+        before + 1,
+        "L3 bound to Brightness Up did not raise brightness"
+    );
+
+    // Hold shortcuts bound to right-stick directions start and stop cleanly through Gestures.
+    let mut keys = ShortcutKeys::default();
+    keys.set(Shortcut::FastForward, Binding::plain(Device::RStickRight));
+    keys.set(Shortcut::Rewind, Binding::plain(Device::RStickLeft));
+    let table = slot::input::Table::new(&Controls::default(), &keys, &CarouselKeys::default());
+    let mut g = slot_input::Gestures::new();
+    g.set_entries(table.entries());
+    g.set_context(slot_input::Context::Game);
+    assert_eq!(
+        g.feed(RawEvent::Down(Btn::RStickRight), 100),
+        vec![Action::FfStart]
+    );
+    // Rolling right -> left sends Up(RStickRight) then Down(RStickLeft).
+    assert_eq!(
+        g.feed(RawEvent::Up(Btn::RStickRight), 200),
+        vec![Action::FfStop]
+    );
+    assert_eq!(
+        g.feed(RawEvent::Down(Btn::RStickLeft), 200),
+        vec![Action::RewindStart]
+    );
+    assert_eq!(
+        g.feed(RawEvent::Up(Btn::RStickLeft), 300),
+        vec![Action::RewindStop]
+    );
+
+    // Right-stick labels render non-empty faces that fit comfortably on shortcut rows.
+    let label = slot_ui::quick_label_face(QuickRow::ScSave, true);
+    let value = slot_ui::quick_value_face("RS RIGHT", true);
+    assert!(value.w > 0 && value.h > 0);
+    assert!(
+        label.w + value.w < 640,
+        "RS RIGHT too wide for a 640px row: label={} value={}",
+        label.w,
+        value.w
+    );
+}

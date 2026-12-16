@@ -350,3 +350,51 @@ fn collection_rows_round_trip() {
     );
     assert_eq!(back, keys);
 }
+
+#[test]
+fn l3_r3_and_right_stick_directions_round_trip_and_format() {
+    assert_eq!(Binding::text(plain(Device::L3)), "L3");
+    assert_eq!(Binding::text(plain(Device::R3)), "R3");
+    assert_eq!(Binding::text(plain(Device::RStickUp)), "RS UP");
+    assert_eq!(Binding::text(plain(Device::RStickDown)), "RS DOWN");
+    assert_eq!(Binding::text(plain(Device::RStickLeft)), "RS LEFT");
+    assert_eq!(Binding::text(plain(Device::RStickRight)), "RS RIGHT");
+    assert_eq!(Binding::text(with(Modifier::Select, Device::L3)), "SEL+L3");
+    assert_eq!(
+        Binding::text(with(Modifier::Menu, Device::RStickRight)),
+        "MENU+RS RIGHT"
+    );
+    assert_eq!(
+        Binding::text(Binding::pair(Device::R3, Device::L3)),
+        "L3+R3"
+    );
+    assert_eq!(
+        Binding::text(Binding::pair(Device::RStickUp, Device::L3)),
+        "L3+RS UP"
+    );
+
+    let d = card();
+    let mut keys = ShortcutKeys::default();
+    keys.set(Shortcut::SaveState, plain(Device::RStickUp));
+    keys.set(Shortcut::LoadState, plain(Device::RStickDown));
+    keys.set(Shortcut::Rewind, plain(Device::RStickLeft));
+    keys.set(Shortcut::FastForward, plain(Device::RStickRight));
+    keys.set(Shortcut::FastForwardToggle, plain(Device::L3));
+    keys.set(Shortcut::Screenshot, plain(Device::R3));
+    keys.set(Shortcut::Reset, Binding::pair(Device::R3, Device::L3));
+    keys.set(Shortcut::Guide, with(Modifier::Menu, Device::RStickUp));
+    write_shortcuts(d.path(), &keys).unwrap();
+    assert_eq!(read_shortcuts(d.path()), keys);
+
+    let mut controls = Controls::default();
+    controls.set_game(GameButton::TurboA, plain(Device::L3));
+    controls.set_game(GameButton::TurboB, plain(Device::R3));
+    write_controls(d.path(), &controls).unwrap();
+    assert_eq!(read_controls(d.path()), controls);
+
+    let mut carousel = CarouselKeys::default();
+    carousel.set(CarouselAction::PreviousShelf, plain(Device::RStickLeft));
+    carousel.set(CarouselAction::NextShelf, plain(Device::RStickRight));
+    write_carousel(d.path(), &carousel).unwrap();
+    assert_eq!(read_carousel(d.path()), carousel);
+}

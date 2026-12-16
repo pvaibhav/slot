@@ -5,6 +5,7 @@ use slot_input::{Btn, RawEvent};
 pub const EVENT_BYTES: usize = 24;
 
 pub const EV_SYN: u16 = 0x00;
+pub const SYN_REPORT: u16 = 0x00;
 pub const EV_KEY: u16 = 0x01;
 pub const EV_SW: u16 = 0x05;
 pub const SW_LID: u16 = 0x00;
@@ -14,10 +15,13 @@ pub const ABS_HAT0X: u16 = 0x10;
 pub const ABS_HAT0Y: u16 = 0x11;
 pub const ABS_LSX: u16 = 0x02;
 pub const ABS_LSY: u16 = 0x03;
+pub const ABS_RSX: u16 = 0x04;
+pub const ABS_RSY: u16 = 0x05;
 pub const ABS_X: u16 = 0x00;
 pub const ABS_Y: u16 = 0x01;
 
 pub const STICK_DEADZONE: i32 = 2048;
+pub const STICK_RELEASE_DEADZONE: i32 = 1536;
 pub const DSOS_STICK_DEADZONE: i32 = 900;
 
 #[derive(Copy, Clone, PartialEq, Eq, Debug, Default)]
@@ -127,6 +131,10 @@ impl Keymap {
         self == Keymap::DsOs || has_left_stick(target)
     }
 
+    pub fn has_right_stick(self, target: &str) -> bool {
+        self == Keymap::BaseOs && has_right_stick(target)
+    }
+
     pub fn stick_axes(self) -> [u16; 2] {
         match self {
             Keymap::BaseOs => [ABS_LSX, ABS_LSY],
@@ -134,9 +142,23 @@ impl Keymap {
         }
     }
 
+    pub fn right_stick_axes(self) -> Option<[u16; 2]> {
+        match self {
+            Keymap::BaseOs => Some([ABS_RSX, ABS_RSY]),
+            Keymap::DsOs => None,
+        }
+    }
+
     fn stick_deadzone(self) -> i32 {
         match self {
             Keymap::BaseOs => STICK_DEADZONE,
+            Keymap::DsOs => DSOS_STICK_DEADZONE,
+        }
+    }
+
+    fn stick_release_deadzone(self) -> i32 {
+        match self {
+            Keymap::BaseOs => STICK_RELEASE_DEADZONE,
             Keymap::DsOs => DSOS_STICK_DEADZONE,
         }
     }
@@ -153,8 +175,14 @@ const LEFT_STICK_TARGETS: [&str; 6] = [
     "rgcubexx",
 ];
 
+const RIGHT_STICK_TARGETS: [&str; 5] = ["rg34xxsp", "rg35xxh", "rg35xxpro", "rg40xxh", "rgcubexx"];
+
 pub fn has_left_stick(target: &str) -> bool {
     LEFT_STICK_TARGETS.contains(&target)
+}
+
+pub fn has_right_stick(target: &str) -> bool {
+    RIGHT_STICK_TARGETS.contains(&target)
 }
 
 #[derive(Default)]
@@ -163,6 +191,10 @@ pub struct Hat {
     hat: [i32; 2],
     stick: [i32; 2],
     steers: bool,
+    rstick: [i32; 2],
+    rstick_dirty: bool,
+    rstick_dir: Option<Btn>,
+    right_stick: bool,
 }
 
 impl Hat {
@@ -176,6 +208,7 @@ impl Hat {
     pub fn takes(&self, ev: Ev) -> bool {
         match ev.kind {
             EV_ABS => true,
+            EV_SYN => ev.code == SYN_REPORT,
             EV_KEY => self.key_axis(ev.code).is_some(),
             _ => false,
         }
@@ -195,7 +228,21 @@ impl Hat {
         self.steers = on;
     }
 
+    pub fn enable_right_stick(&mut self, on: bool) {
+        self.right_stick = on;
+    }
+
     pub fn feed(&mut self, ev: Ev) -> Vec<RawEvent> {
+        if ev.kind == EV_SYN && ev.code == SYN_REPORT {
+            return self.sync_right_stick();
+        }
+        if ev.kind == EV_ABS {
+            if let Some([rsx, rsy]) = self.keymap.right_stick_axes() {
+                if ev.code == rsx || ev.code == rsy {
+                    return self.feed_right_stick(ev.code == rsy, ev.value);
+                }
+            }
+        }
         let deadzone = self.keymap.stick_deadzone();
         let tilt = |v: i32| match v {
             v if v > deadzone => 1,
@@ -250,6 +297,90 @@ impl Hat {
             0 => self.stick[axis],
             hat => hat,
         }
+    }
+
+    fn feed_right_stick(&mut self, y_axis: bool, value: i32) -> Vec<RawEvent> {
+        if !self.right_stick {
+            self.rstick = [0, 0];
+            self.rstick_dirty = false;
+            return self
+                .rstick_dir
+                .take()
+                .into_iter()
+                .map(RawEvent::Up)
+                .collect();
+        }
+        self.rstick[usize::from(y_axis)] = value;
+        self.rstick_dirty = true;
+        Vec::new()
+    }
+
+    fn sync_right_stick(&mut self) -> Vec<RawEvent> {
+        if !self.right_stick {
+            self.rstick = [0, 0];
+            self.rstick_dirty = false;
+            return self
+                .rstick_dir
+                .take()
+                .into_iter()
+                .map(RawEvent::Up)
+                .collect();
+        }
+        if !self.rstick_dirty {
+            return Vec::new();
+        }
+        self.rstick_dirty = false;
+        let [rx, ry] = self.rstick;
+        let engage = self.keymap.stick_deadzone().unsigned_abs();
+        let release = self.keymap.stick_release_deadzone();
+        let (ax, ay) = (rx.unsigned_abs(), ry.unsigned_abs());
+        let now = if ax.max(ay) > engage {
+            if ax > ay {
+                Some(if rx > 0 {
+                    Btn::RStickRight
+                } else {
+                    Btn::RStickLeft
+                })
+            } else if ay > ax {
+                Some(if ry > 0 {
+                    Btn::RStickDown
+                } else {
+                    Btn::RStickUp
+                })
+            } else {
+                match self.rstick_dir {
+                    Some(Btn::RStickRight) if rx > 0 => Some(Btn::RStickRight),
+                    Some(Btn::RStickLeft) if rx < 0 => Some(Btn::RStickLeft),
+                    Some(Btn::RStickDown) if ry > 0 => Some(Btn::RStickDown),
+                    Some(Btn::RStickUp) if ry < 0 => Some(Btn::RStickUp),
+                    _ => Some(if ry > 0 {
+                        Btn::RStickDown
+                    } else {
+                        Btn::RStickUp
+                    }),
+                }
+            }
+        } else {
+            self.rstick_dir.filter(|cur| match cur {
+                Btn::RStickRight => rx > release,
+                Btn::RStickLeft => rx < -release,
+                Btn::RStickDown => ry > release,
+                Btn::RStickUp => ry < -release,
+                _ => false,
+            })
+        };
+        if now == self.rstick_dir {
+            return Vec::new();
+        }
+        let mut out = Vec::new();
+        if let Some(was) = self.rstick_dir {
+            out.push(RawEvent::Up(was));
+        }
+        if let Some(btn) = now {
+            out.push(RawEvent::Down(btn));
+        }
+        self.rstick_dir = now;
+        out
     }
 }
 
@@ -312,8 +443,10 @@ pub fn code_to_btn(code: u16) -> Option<Btn> {
         0x136 => Btn::Select,
         0x137 => Btn::Start,
         0x138 => Btn::Menu,
+        0x139 => Btn::L3,
         0x13a => Btn::L2,
         0x13b => Btn::R2,
+        0x13c => Btn::R3,
         115 => Btn::VolUp,
         114 => Btn::VolDown,
         116 => Btn::Power,
@@ -321,9 +454,9 @@ pub fn code_to_btn(code: u16) -> Option<Btn> {
     })
 }
 
-const WANTED: [u16; 15] = [
-    0x130, 0x131, 0x132, 0x133, 0x134, 0x135, 0x136, 0x137, 0x138, 0x13a, 0x13b, 0x162, 115, 114,
-    116,
+const WANTED: [u16; 17] = [
+    0x130, 0x131, 0x132, 0x133, 0x134, 0x135, 0x136, 0x137, 0x138, 0x139, 0x13a, 0x13b, 0x13c,
+    0x162, 115, 114, 116,
 ];
 
 pub use slot_power::has_bit;
