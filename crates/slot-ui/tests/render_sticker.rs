@@ -20,6 +20,7 @@ fn render_sticker() {
         version: "0.1.0",
         baseos: Some("1.5.2"),
         model: &model,
+        refresh_hz: Some(120),
     };
     let face = match std::env::var("SCRATCH_DS").is_ok() {
         true => slot_ui::ds_sticker_face(&fields),

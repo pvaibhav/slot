@@ -1933,6 +1933,40 @@ fn cold_boot_blanks_the_backlight_while_switching_to_high_refresh() {
 }
 
 #[test]
+fn screen_general_shows_active_refresh_rate_as_read_only() {
+    let (d, mut a, _) = on_carousel();
+    refresh_panel(&mut a, d.path(), true, false);
+    assert_eq!(a.refresh_hz(), 120);
+    assert_eq!(
+        a.quick_value(QuickRow::RefreshRate),
+        Some(QuickValue::Hz120)
+    );
+
+    open_at(&mut a, QuickRow::RefreshRate);
+    let before = std::fs::read(d.path().join("Config/slot.state")).unwrap();
+    press(&mut a, Btn::A);
+    press(&mut a, Btn::Left);
+    press(&mut a, Btn::Right);
+    assert_eq!(a.quick_menu(), Some(QuickRow::RefreshRate));
+    assert_eq!(
+        a.quick_value(QuickRow::RefreshRate),
+        Some(QuickValue::Hz120)
+    );
+    assert_eq!(
+        std::fs::read(d.path().join("Config/slot.state")).unwrap(),
+        before
+    );
+
+    let (d2, mut a2, _) = on_carousel();
+    refresh_panel(&mut a2, d2.path(), true, true);
+    assert_eq!(a2.refresh_hz(), 60);
+    assert_eq!(
+        a2.quick_value(QuickRow::RefreshRate),
+        Some(QuickValue::Hz60)
+    );
+}
+
+#[test]
 fn scale_rows_offer_only_choices_that_differ() {
     let (_d, mut a, _) = on_carousel();
     a.set_panel((720, 480));

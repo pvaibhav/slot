@@ -41,6 +41,7 @@ pub struct StickerFields<'a> {
     pub version: &'a str,
     pub baseos: Option<&'a str>,
     pub model: &'a str,
+    pub refresh_hz: Option<u32>,
 }
 
 pub const CREDITS: [&str; 12] = [
@@ -86,7 +87,12 @@ fn split_check(serial: &str) -> (&str, &str) {
 
 fn version_lines(f: &StickerFields) -> Vec<String> {
     let mut out = vec![format!("VERSION {}", f.version)];
-    out.extend(f.baseos.map(|v| format!("BASEOS {v}")));
+    match (f.baseos, f.refresh_hz) {
+        (Some(v), Some(hz)) => out.push(format!("BASEOS {v} / {hz} HZ")),
+        (Some(v), None) => out.push(format!("BASEOS {v}")),
+        (None, Some(hz)) => out.push(format!("PANEL {hz} HZ")),
+        (None, None) => {}
+    }
     out
 }
 
@@ -414,6 +420,9 @@ pub fn ds_head_rows(f: &StickerFields) -> [String; 3] {
     let mut version = format!("VERSION {}", f.version);
     if let Some(os) = f.baseos {
         version.push_str(&format!("{DS_GAP}DSOS {os}"));
+    }
+    if let Some(hz) = f.refresh_hz {
+        version.push_str(&format!("{DS_GAP}{hz} HZ"));
     }
     [
         COPYRIGHT.to_string(),

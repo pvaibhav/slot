@@ -127,8 +127,16 @@ fn the_rows_run_in_the_order_the_user_chose() {
     );
     assert_eq!(
         QuickRow::SCREEN_GENERAL.map(QuickRow::label),
-        ["Brightness", "Blue Light", "Saturation", "Contrast"]
+        [
+            "Brightness",
+            "Blue Light",
+            "Saturation",
+            "Contrast",
+            "Refresh Rate"
+        ]
     );
+    assert!(QuickRow::RefreshRate.read_only());
+    assert!(!QuickRow::Contrast.read_only());
     assert_eq!(
         QuickRow::SCREEN_GBA.map(QuickRow::label),
         [
@@ -333,6 +341,8 @@ fn the_values_read_as_the_menu_prints_them() {
             "Both",
             "Icon",
             "Percentage",
+            "60 Hz",
+            "120 Hz",
         ]
     );
     assert_eq!(QuickValue::flag(true), QuickValue::On);

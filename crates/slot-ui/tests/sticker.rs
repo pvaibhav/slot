@@ -7,6 +7,7 @@ fn fields() -> StickerFields<'static> {
         version: "0.1.0",
         baseos: None,
         model: "RG SP",
+        refresh_hz: None,
     }
 }
 
@@ -225,4 +226,34 @@ fn the_sp_label_is_not_the_ds_label() {
         slot_ui::sticker_face(&fields()).w,
         slot_ui::ds_sticker_face(&fields()).w
     );
+}
+
+#[test]
+fn the_sticker_shows_active_refresh_rate_with_and_without_baseos() {
+    let with_os = sticker_lines(&StickerFields {
+        baseos: Some("1.5.4"),
+        refresh_hz: Some(120),
+        ..fields()
+    });
+    let home = with_os.iter().position(|l| l == "SEE README.").unwrap();
+    assert_eq!(
+        with_os[home - 2..home],
+        ["VERSION 0.1.0", "BASEOS 1.5.4 / 120 HZ"]
+    );
+
+    let without_os = sticker_lines(&StickerFields {
+        baseos: None,
+        refresh_hz: Some(60),
+        ..fields()
+    });
+    let home = without_os.iter().position(|l| l == "SEE README.").unwrap();
+    assert_eq!(without_os[home - 2..home], ["VERSION 0.1.0", "PANEL 60 HZ"]);
+
+    let ds = slot_ui::ds_sticker_lines(&StickerFields {
+        baseos: Some("0.0.1"),
+        refresh_hz: Some(60),
+        ..fields()
+    })
+    .join("\n");
+    assert!(ds.contains("60 HZ"), "{ds}");
 }

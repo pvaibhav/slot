@@ -2932,6 +2932,10 @@ impl App {
                 0 => QuickValue::Off,
                 n => QuickValue::level(n),
             }),
+            QuickRow::RefreshRate => Some(match self.refresh_hz() {
+                120 => QuickValue::Hz120,
+                _ => QuickValue::Hz60,
+            }),
             QuickRow::ScreenGeneral => None,
             QuickRow::FastForward => QuickValue::speed(self.state.ff_speed),
             QuickRow::FastForwardSound => Some(QuickValue::flag(self.state.ff_sound)),
@@ -5007,6 +5011,14 @@ impl App {
         self.hud.set_link(badge);
     }
 
+    pub fn refresh_hz(&self) -> u32 {
+        if self.power.as_ref().is_some_and(Power::high_refresh_enabled) {
+            120
+        } else {
+            60
+        }
+    }
+
     pub fn take_sfx(&mut self) -> Option<Sfx> {
         self.sfx.take()
     }
@@ -6835,7 +6847,7 @@ impl App {
             QuickRow::RommDisconnect => {
                 self.romm_jobs.ask(RommJob::Disconnect(self.romm.clone()));
             }
-            QuickRow::RommStatus | QuickRow::RommPairedServer => {}
+            QuickRow::RommStatus | QuickRow::RommPairedServer | QuickRow::RefreshRate => {}
             QuickRow::Screen
             | QuickRow::ScreenGeneral
             | QuickRow::Game
@@ -7313,6 +7325,7 @@ impl App {
             | QuickRow::RommStatus
             | QuickRow::RommPairedServer
             | QuickRow::RommDisconnect
+            | QuickRow::RefreshRate
             | QuickRow::Nickname
             | QuickRow::Server => return,
             #[cfg(feature = "nds")]
@@ -9276,8 +9289,10 @@ impl App {
             false => back,
         };
         self.draw_side_legend(left, false, y, out);
-        let right = if row.opens() { open } else { change };
-        self.draw_side_legend(right, true, y, out);
+        if !row.read_only() {
+            let right = if row.opens() { open } else { change };
+            self.draw_side_legend(right, true, y, out);
+        }
     }
 
     fn draw_clock_legends(&self, picker: &ClockPicker, from_menu: bool, out: &mut Vec<Draw>) {
