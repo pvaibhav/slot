@@ -160,7 +160,7 @@ fn a_ds_picture_keeps_its_shape_while_the_cart_ejects() {
     assert!(f.ds_direct());
     f.compose(&mut c);
     f.app_mut().apply(slot_input::Action::Eject);
-    f.advance(&mut input);
+    f.advance_at(&mut input, 5_000, 1.0 / 60.0);
     assert!(
         matches!(f.app().phase(), slot::app::Phase::Ejecting { .. }),
         "{:?}",
