@@ -1022,3 +1022,168 @@ fn indexing_a_renamed_rom_is_announced_while_https_is_stalled() {
     assert!(Readiness::default().scan(root.path()).contains(&new));
     drop(release);
 }
+
+#[test]
+fn reset_achievement_on_server_can_be_earned_again_while_preserving_other_unlocks() {
+    let root = configured();
+    let rom = root.path().join("Games/GBA/Reset.gba");
+    std::fs::write(&rom, b"reset progress ROM").unwrap();
+    let mut store = Store::open(root.path(), "Player").unwrap();
+    let hash = library::hash(&store.dir, &rom).unwrap();
+    storage::write(
+        &store.dir.join("auth.json"),
+        &Auth {
+            username: "Player".into(),
+            token: "fixture-token".into(),
+        },
+    )
+    .unwrap();
+    storage::write(
+        &store.dir.join(format!("{hash}.json")),
+        &(game(), std::collections::BTreeSet::from([7u32])),
+    )
+    .unwrap();
+    store
+        .record(Unlock {
+            id: 7,
+            hash: hash.clone(),
+            earned_at: 100,
+            synced: true,
+        })
+        .unwrap();
+    store
+        .record(Unlock {
+            id: 8,
+            hash: hash.clone(),
+            earned_at: 150,
+            synced: false,
+        })
+        .unwrap();
+    store
+        .record(Unlock {
+            id: 9,
+            hash: hash.clone(),
+            earned_at: 200,
+            synced: false,
+        })
+        .unwrap();
+    store
+        .record(Unlock {
+            id: 99,
+            hash: "other-game-hash".into(),
+            earned_at: 300,
+            synced: true,
+        })
+        .unwrap();
+    let (calls, seen) = mpsc::channel();
+    let service = Service::start_with(root.path().into(), Server { calls });
+    let mut core = service.wrap(Box::<TestCore>::default());
+    core.load(&rom).unwrap();
+    wait_for(|| seen.try_iter().any(|c| c == "ping"));
+    let after_sync = Store::open(root.path(), "Player").unwrap();
+    assert!(
+        !after_sync.unlocks.contains_key(&7),
+        "synced reset achievement 7 remained in unlocks.json"
+    );
+    assert!(after_sync.unlocks.contains_key(&8));
+    assert!(after_sync.unlocks.contains_key(&9));
+    assert!(after_sync.unlocks.contains_key(&99));
+
+    let mut earned = false;
+    wait_for(|| {
+        core.run_frame(ButtonMask(0));
+        core.run_frame(ButtonMask(1));
+        while let Some(notice) = service.take_notice() {
+            if notice.kind == NoticeKind::Earned && notice.title.contains("Test unlocked") {
+                earned = true;
+            }
+        }
+        earned
+    });
+    assert!(Store::open(root.path(), "Player")
+        .unwrap()
+        .unlocks
+        .contains_key(&7));
+}
+
+#[test]
+fn reconcile_keeps_server_unlocks_unsynced_just_acked_and_other_games() {
+    let root = configured();
+    let mut store = Store::open(root.path(), "Player").unwrap();
+    let mut data = game();
+    let mut kept_on_server = achievement("0xH000000=2");
+    kept_on_server.id = 8;
+    let mut alt_hash_reset = achievement("0xH000000=3");
+    alt_hash_reset.id = 10;
+    data.achievements.push(kept_on_server);
+    data.achievements.push(alt_hash_reset);
+
+    for (id, hash, synced) in [
+        (7, "hash-a", true),
+        (8, "hash-a", true),
+        (9, "hash-a", false),
+        (10, "hash-alt-region", true),
+        (11, "hash-a", true),
+        (99, "other-game", true),
+    ] {
+        store
+            .record(Unlock {
+                id,
+                hash: hash.into(),
+                earned_at: 100,
+                synced,
+            })
+            .unwrap();
+    }
+
+    store
+        .reconcile(
+            "hash-a",
+            &data,
+            &std::collections::BTreeSet::from([8]),
+            Some(11),
+        )
+        .unwrap();
+
+    let reloaded = Store::open(root.path(), "Player").unwrap();
+    assert!(!reloaded.unlocks.contains_key(&7));
+    assert!(!reloaded.unlocks.contains_key(&10));
+    assert!(reloaded.unlocks.contains_key(&8));
+    assert!(reloaded.unlocks.contains_key(&9));
+    assert!(reloaded.unlocks.contains_key(&11));
+    assert!(reloaded.unlocks.contains_key(&99));
+}
+
+#[test]
+fn prefetch_reconciles_reset_unlocks_while_keeping_other_games() {
+    let root = configured();
+    let rom = root.path().join("Games/GBA/PrefetchReset.gba");
+    std::fs::write(&rom, b"prefetch reset ROM").unwrap();
+    let mut store = Store::open(root.path(), "Player").unwrap();
+    let hash = library::hash(&store.dir, &rom).unwrap();
+    store
+        .record(Unlock {
+            id: 7,
+            hash: hash.clone(),
+            earned_at: 100,
+            synced: true,
+        })
+        .unwrap();
+    store
+        .record(Unlock {
+            id: 99,
+            hash: "other-game-hash".into(),
+            earned_at: 300,
+            synced: true,
+        })
+        .unwrap();
+    let (calls, _) = mpsc::channel();
+    let service = Service::start_with(root.path().into(), Server { calls });
+    wait_for(|| service.sync_status() == SyncStatus::Ready);
+    let after = Store::open(root.path(), "Player").unwrap();
+    assert!(
+        !after.unlocks.contains_key(&7),
+        "prefetched reset achievement 7 remained in unlocks.json"
+    );
+    assert!(after.unlocks.contains_key(&99));
+}

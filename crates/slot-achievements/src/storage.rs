@@ -1,4 +1,4 @@
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
@@ -80,7 +80,7 @@ pub(crate) struct Unlock {
     pub synced: bool,
 }
 
-/// Confirmed records are retained to suppress repeated unlocks after an offline restart.
+/// Confirmed records are retained for offline play and reconciled against server unlocks.
 /// One account owns a ledger. A token is never copied into an unlock or game cache.
 pub(crate) struct Store {
     pub dir: PathBuf,
@@ -128,6 +128,43 @@ impl Store {
         if let Err(e) = self.save() {
             if let Some(unlock) = self.unlocks.get_mut(&id) {
                 unlock.synced = was_synced;
+            }
+            return Err(e);
+        }
+        Ok(())
+    }
+
+    pub fn reconcile(
+        &mut self,
+        hash: &str,
+        game: &Game,
+        server_unlocked: &BTreeSet<u32>,
+        just_acked: Option<u32>,
+    ) -> Result<(), String> {
+        let game_ids: BTreeSet<u32> = game.achievements.iter().map(|a| a.id).collect();
+        let stale: Vec<u32> = self
+            .unlocks
+            .iter()
+            .filter(|(id, unlock)| {
+                unlock.synced
+                    && Some(**id) != just_acked
+                    && !server_unlocked.contains(id)
+                    && (unlock.hash == hash || game_ids.contains(id))
+            })
+            .map(|(id, _)| *id)
+            .collect();
+        if stale.is_empty() {
+            return Ok(());
+        }
+        let mut removed = Vec::with_capacity(stale.len());
+        for id in stale {
+            if let Some(unlock) = self.unlocks.remove(&id) {
+                removed.push((id, unlock));
+            }
+        }
+        if let Err(e) = self.save() {
+            for (id, unlock) in removed {
+                self.unlocks.insert(id, unlock);
             }
             return Err(e);
         }

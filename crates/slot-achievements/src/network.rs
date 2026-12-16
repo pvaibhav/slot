@@ -230,7 +230,9 @@ fn prefetch(
     http: &mut impl Transport,
     auth: &Auth,
     dir: &std::path::Path,
+    store: &Mutex<Store>,
     hash: &str,
+    just_acked: Option<u32>,
 ) -> Result<Game, Failure> {
     let resolved = call(http, auth, "gameid", &[("m", hash.into())])?;
     let id = resolved["GameID"].as_u64().ok_or(Failure::Invalid)?;
@@ -262,8 +264,15 @@ fn prefetch(
             serde_json::from_value(unlocks["UserUnlocks"].clone()).map_err(|_| Failure::Invalid)?;
         (game, ids)
     };
-    storage::write(&dir.join(format!("{hash}.json")), &(&game, ids))
+    storage::write(&dir.join(format!("{hash}.json")), &(&game, &ids))
         .map_err(|_| Failure::Invalid)?;
+    if id != 0 {
+        store
+            .lock()
+            .unwrap()
+            .reconcile(hash, &game, &ids, just_acked)
+            .map_err(|_| Failure::Invalid)?;
+    }
     Ok(game)
 }
 
@@ -398,6 +407,7 @@ pub(crate) fn run(
             // Rotate through pending awards so one rejected/deleted achievement does not
             // prevent other games from syncing or the library from being prepared.
             let mut deferred_error = None;
+            let mut just_acked = None;
             let pending = {
                 let store = store.lock().unwrap();
                 store
@@ -417,6 +427,7 @@ pub(crate) fn run(
                     Ok(()) => {
                         let mut store = store.lock().unwrap();
                         store.ack(unlock.id).map_err(|_| Failure::Invalid)?;
+                        just_acked = Some(unlock.id);
                         if store.unlocks.values().all(|u| u.synced) {
                             let _ = notices.send(Notice::status(0, "Achievements synced"));
                         }
@@ -457,6 +468,11 @@ pub(crate) fn run(
                         let ids = unlocked(&session)?;
                         storage::write(&dir.join(format!("{}.json", game.hash)), &(&data, &ids))
                             .map_err(|_| Failure::Invalid)?;
+                        store
+                            .lock()
+                            .unwrap()
+                            .reconcile(&game.hash, &data, &ids, just_acked)
+                            .map_err(|_| Failure::Invalid)?;
                         status
                             .cached
                             .fetch_add(1, std::sync::atomic::Ordering::AcqRel);
@@ -488,7 +504,7 @@ pub(crate) fn run(
                     status
                         .cached
                         .fetch_add(1, std::sync::atomic::Ordering::AcqRel);
-                    match prefetch(&mut http, auth, &dir, &hash) {
+                    match prefetch(&mut http, auth, &dir, &store, &hash, just_acked) {
                         Ok(game) => {
                             crate::library::checked(&dir, path, now());
                             status
