@@ -108,6 +108,9 @@ vec3 lcd_ramp(vec3 x) {
     vec3 u = fract(x + 0.5) - 0.5;
     return u - 2.0 * u * abs(u);
 }
+float ign(vec2 p) {
+    return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715))));
+}
 void main() {
     vec2 uv = u_uv.xy + v_uv * u_uv.zw;
     vec2 f = fract(uv * u_src);
@@ -170,7 +173,11 @@ void main() {
         // top right, and the shade of the bezel toward the bottom.
         float sheen = 0.19 * max(v_uv.x - 0.14 - 0.87 * v_uv.y, 0.0);
         float shade = max(v_uv.y - 0.55 - 0.05 * v_uv.x, 0.0) * (0.44 - 0.11 * v_uv.x);
+        float glass = sheen * u_sheen.x + shade * u_sheen.y;
         c = mix(c, vec3(1.0), sheen * u_sheen.x) * (1.0 - shade * u_sheen.y);
+        if (glass > 0.0) {
+            c = clamp(c + (ign(floor(gl_FragCoord.xy)) - 0.5) / 255.0, 0.0, 1.0);
+        }
     } else if (!inside) {
         // Past the picture, the source shows as it is.
     } else if (u_mode > 6.5) {
@@ -421,6 +428,34 @@ void main() {
     c = mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, 1.0 + u_saturation);
     c = (c - 0.5) * (1.0 + u_contrast) + 0.5;
     FRAG_COLOR = vec4(clamp(c, 0.0, 1.0) * u_gain, 1.0);
+}
+"#;
+
+pub const BEZEL_FRAG: &str = r#"
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+uniform sampler2D u_dst;
+uniform sampler2D u_bezel;
+uniform vec4 u_bezel_rect;
+varying vec2 v_uv;
+float ign(vec2 p) {
+    return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715))));
+}
+void main() {
+    vec3 c = texture2D(u_dst, v_uv).rgb;
+    vec2 top = vec2(v_uv.x, 1.0 - v_uv.y);
+    vec2 buv = (top - u_bezel_rect.xy) / u_bezel_rect.zw;
+    if (buv.x >= 0.0 && buv.x <= 1.0 && buv.y >= 0.0 && buv.y <= 1.0) {
+        vec4 b = texture2D(u_bezel, buv);
+        c = mix(c, b.rgb, b.a);
+        if (b.a > 0.0 && b.a < 1.0) {
+            c = clamp(c + (ign(floor(gl_FragCoord.xy)) - 0.5) / 255.0, 0.0, 1.0);
+        }
+    }
+    FRAG_COLOR = vec4(c, 1.0);
 }
 "#;
 

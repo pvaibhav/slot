@@ -2063,3 +2063,118 @@ fn blending_chosen_after_a_lone_frame_blends_the_next_frame_with_it() {
     let mixed = px(&frame, OUT_W as usize / 2, OUT_H as usize / 2)[1];
     assert!(mixed.abs_diff(0x80) <= 1, "white then black showed {mixed}");
 }
+
+fn max_band_step(
+    frame: &[u8],
+    width: usize,
+    xs: std::ops::Range<usize>,
+    ys: std::ops::Range<usize>,
+) -> f64 {
+    let row_mean = |y: usize| -> f64 {
+        let sum: f64 = xs
+            .clone()
+            .map(|x| frame[(y * width + x) * 4 + 1] as f64)
+            .sum();
+        sum / xs.len() as f64
+    };
+    let means: Vec<f64> = ys.map(row_mean).collect();
+    means
+        .windows(4)
+        .map(|w| (w[0] - w[3]).abs())
+        .fold(0.0, f64::max)
+}
+
+#[test]
+fn authentic_gba_lower_third_shade_dithers_instead_of_banding() {
+    let Some((_g, _s, mut c)) = compositor() else {
+        return;
+    };
+    c.fit((OUT_W, OUT_H));
+    c.set_game_source_rect(WHOLE);
+    c.set_screen_effect(ScreenEffect::Authentic);
+    c.set_authentic_screen(Screen::Gba);
+    c.set_authentic_glass(false, true);
+    c.set_screen_power(1.0);
+    c.begin_frame();
+    c.upload_game(&flat_shot([0; 3]));
+    c.draw_game();
+    let frame = c.read_frame();
+
+    let step = max_band_step(&frame, OUT_W as usize, 160..224, 280..470);
+    assert!(
+        step < 0.4,
+        "expected smooth dithered shade gradient, got 4-row step {step:.3}"
+    );
+    let top_g = frame[(240 * OUT_W as usize + 192) * 4 + 1];
+    let bot_g = frame[(470 * OUT_W as usize + 192) * 4 + 1];
+    assert!(
+        bot_g + 3 <= top_g,
+        "expected lower-third shade to darken black screen: top {top_g}, bottom {bot_g}"
+    );
+    // Flat region clear of sheen and shade stays clean and uniform.
+    let mid: Vec<u8> = (200..220)
+        .map(|x| frame[(220 * OUT_W as usize + x) * 4 + 1])
+        .collect();
+    assert!(
+        mid.windows(2).all(|w| w[0] == w[1]),
+        "flat unshaded region should not be dithered: {mid:?}"
+    );
+}
+
+#[test]
+fn authentic_bezel_shade_over_dark_gba_dithers_instead_of_banding() {
+    let Some((_g, _s, mut c)) = compositor() else {
+        return;
+    };
+    let (w, h) = (640usize, 480usize);
+    c.fit((w as u32, h as u32));
+    c.set_game_source_rect(WHOLE);
+    c.set_sp_frame(false);
+    c.set_game_layout(game_layout(
+        (w as u32, h as u32),
+        (240, 160),
+        Sizing::Integer,
+    ));
+    c.set_screen_effect(ScreenEffect::Authentic);
+    c.set_authentic_screen(Screen::Gba);
+    c.set_authentic_glass(false, false);
+    c.set_screen_power(1.0);
+
+    // Opaque bezel outside the 480x320 GBA window, smooth black shade in the lower third.
+    let mut bezel = vec![0u8; w * h * 4];
+    for y in 0..h {
+        for x in 0..w {
+            let o = (y * w + x) * 4;
+            if !(80..560).contains(&x) || !(80..400).contains(&y) {
+                bezel[o..o + 4].copy_from_slice(&[90, 95, 100, 255]);
+            } else if y >= 260 {
+                let a = ((y - 260) as f32 / 140.0 * 40.0).round() as u8;
+                bezel[o..o + 4].copy_from_slice(&[0, 0, 0, a]);
+            }
+        }
+    }
+    let tex = c.create_texture(w as u32, h as u32, &bezel);
+    c.set_game_bezel(Some(tex));
+
+    c.begin_frame();
+    c.upload_game(&flat_shot([0; 3]));
+    c.draw_list(&[Draw::Game]);
+    let frame = c.read_frame();
+
+    let step = max_band_step(&frame, w, 160..224, 265..395);
+    assert!(
+        step < 0.4,
+        "expected smooth dithered bezel shade, got 4-row step {step:.3}"
+    );
+    // Opaque bezel frame outside the window stays exact.
+    assert_eq!(
+        &frame[(20 * w + 20) * 4..(20 * w + 20) * 4 + 4],
+        &[90, 95, 100, 255]
+    );
+    // Clear upper window stays untouched (no dither where bezel alpha == 0).
+    let clear: Vec<u8> = (200..220).map(|x| frame[(160 * w + x) * 4 + 1]).collect();
+    assert!(
+        clear.windows(2).all(|w| w[0] == w[1]),
+        "unshaded window pixels should not be dithered: {clear:?}"
+    );
+}

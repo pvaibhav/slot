@@ -193,6 +193,10 @@ impl GamePass {
         self.pic = rect;
     }
 
+    pub fn effect(&self) -> ScreenEffect {
+        self.effect
+    }
+
     pub fn fbo_scale(&self) -> [f32; 2] {
         self.fbo_scale
     }

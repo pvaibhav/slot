@@ -2,7 +2,7 @@ use crate::draw::{Draw, Sprites, TexId};
 use crate::grade::{blue_light_gain, contrast_boost, dim_gain, saturation_boost};
 use crate::pipeline::GamePass;
 use crate::quad::Quad;
-use crate::shaders::{BLIT_FRAG, BLIT_VERT, TURN_VERT};
+use crate::shaders::{BEZEL_FRAG, BLIT_FRAG, BLIT_VERT, TURN_VERT};
 use crate::surface::{blit_rect, GfxError, Surface, OUT_H, OUT_W};
 use crate::Canvas;
 
@@ -11,6 +11,14 @@ pub const BACKDROP: [f32; 4] = [0.0, 0.0, 0.0, 1.0];
 struct Turn {
     panel: (u32, u32),
     prog: gl::types::GLuint,
+    fbo: gl::types::GLuint,
+    tex: gl::types::GLuint,
+    size: (u32, u32),
+}
+
+struct BezelPass {
+    prog: gl::types::GLuint,
+    u_bezel_rect: gl::types::GLint,
     fbo: gl::types::GLuint,
     tex: gl::types::GLuint,
     size: (u32, u32),
@@ -36,6 +44,7 @@ pub struct Compositor {
     game: GamePass,
     sprites: Sprites,
     game_bezel: Option<TexId>,
+    bezel_pass: BezelPass,
     overlay: Option<crate::overlay::Overlay>,
     overlay_pass: crate::overlay::OverlayPass,
     overlay_full_drawn: bool,
@@ -50,6 +59,13 @@ impl Compositor {
     pub fn new(surface: &dyn Surface) -> Result<Self, GfxError> {
         crate::gl::load(surface);
         let blit = crate::shaders::program(BLIT_VERT, BLIT_FRAG)?;
+        let bezel_prog = match crate::shaders::program(BLIT_VERT, BEZEL_FRAG) {
+            Ok(p) => p,
+            Err(e) => {
+                unsafe { gl::DeleteProgram(blit) };
+                return Err(e);
+            }
+        };
         let tex = crate::gl::texture(OUT_W, OUT_H, gl::NEAREST, gl::CLAMP_TO_EDGE, gl::RGBA, None);
         unsafe {
             let mut fbo = 0;
@@ -68,6 +84,7 @@ impl Compositor {
                 gl::DeleteFramebuffers(1, &fbo);
                 gl::DeleteTextures(1, &tex);
                 gl::DeleteProgram(blit);
+                gl::DeleteProgram(bezel_prog);
                 return Err(GfxError::Framebuffer(status));
             }
             gl::UseProgram(blit);
@@ -77,6 +94,17 @@ impl Compositor {
             let u_contrast = crate::gl::uniform_location(blit, "u_contrast");
             let u_blit_uv = crate::gl::uniform_location(blit, "u_uv");
             gl::Uniform4f(u_blit_uv, 0.0, 0.0, 1.0, 1.0);
+            gl::UseProgram(bezel_prog);
+            gl::Uniform1i(crate::gl::uniform_location(bezel_prog, "u_dst"), 0);
+            gl::Uniform1i(crate::gl::uniform_location(bezel_prog, "u_bezel"), 1);
+            gl::Uniform4f(
+                crate::gl::uniform_location(bezel_prog, "u_uv"),
+                0.0,
+                0.0,
+                1.0,
+                1.0,
+            );
+            let u_bezel_rect = crate::gl::uniform_location(bezel_prog, "u_bezel_rect");
 
             Ok(Compositor {
                 fbo,
@@ -98,6 +126,13 @@ impl Compositor {
                 game: GamePass::new()?,
                 sprites: Sprites::new()?,
                 game_bezel: None,
+                bezel_pass: BezelPass {
+                    prog: bezel_prog,
+                    u_bezel_rect,
+                    fbo: 0,
+                    tex: 0,
+                    size: (0, 0),
+                },
                 overlay: None,
                 overlay_pass: crate::overlay::OverlayPass::new()?,
                 overlay_full_drawn: false,
@@ -145,16 +180,19 @@ impl Compositor {
             match *item {
                 Draw::Game => {
                     self.sprites.draw(&items[from..i], &self.quad);
+                    let panel = self
+                        .game_bezel
+                        .filter(|_| crate::bezel::framed(self.window));
                     self.in_game_rect(|c| {
                         c.draw_placeholder_bezel();
                         c.game.draw(&c.quad);
                         c.draw_overlay();
-                        if c.panel_bezel().is_none() {
+                        if panel.is_none() {
                             c.draw_game_bezel();
                         }
                     });
-                    if let Some(bezel) = self.panel_bezel() {
-                        self.sprites.draw(&[bezel], &self.quad);
+                    if let Some(tex) = panel {
+                        self.draw_panel_bezel(tex);
                     }
                 }
                 Draw::Shot { tex } => {
@@ -311,6 +349,19 @@ impl Compositor {
             return;
         };
         let (x, y, w, h) = self.game.frame();
+        if self.game.effect() == crate::ScreenEffect::Authentic
+            && self.blend_bezel(
+                tex,
+                [
+                    x / OUT_W as f32,
+                    y / OUT_H as f32,
+                    w / OUT_W as f32,
+                    h / OUT_H as f32,
+                ],
+            )
+        {
+            return;
+        }
         self.sprites.set_target(Canvas::FRAMED);
         self.sprites.draw(
             &[Draw::Tex {
@@ -324,6 +375,99 @@ impl Compositor {
             &self.quad,
         );
         self.sprites.set_target(Canvas::of(self.window));
+    }
+
+    fn draw_panel_bezel(&mut self, tex: TexId) {
+        if self.game.effect() == crate::ScreenEffect::Authentic
+            && self.blend_bezel(tex, [0.0, 0.0, 1.0, 1.0])
+        {
+            return;
+        }
+        let canvas = Canvas::of(self.window);
+        self.sprites.draw(
+            &[Draw::Tex {
+                x: 0.0,
+                y: 0.0,
+                w: canvas.w,
+                h: canvas.h,
+                tex,
+                alpha: 1.0,
+            }],
+            &self.quad,
+        );
+    }
+
+    fn blend_bezel(&mut self, tex: TexId, rect: [f32; 4]) -> bool {
+        if rect[2] <= 0.0 || rect[3] <= 0.0 {
+            return true;
+        }
+        let Some(bezel_tex) = self.sprites.source(tex) else {
+            return true;
+        };
+        if self.bezel_pass.size != self.size {
+            unsafe {
+                if self.bezel_pass.fbo != 0 {
+                    gl::DeleteFramebuffers(1, &self.bezel_pass.fbo);
+                    gl::DeleteTextures(1, &self.bezel_pass.tex);
+                    self.bezel_pass.fbo = 0;
+                    self.bezel_pass.tex = 0;
+                    self.bezel_pass.size = (0, 0);
+                }
+                let scratch = crate::gl::texture(
+                    self.size.0,
+                    self.size.1,
+                    gl::NEAREST,
+                    gl::CLAMP_TO_EDGE,
+                    gl::RGBA,
+                    None,
+                );
+                let mut fbo = 0;
+                gl::GenFramebuffers(1, &mut fbo);
+                gl::BindFramebuffer(gl::FRAMEBUFFER, fbo);
+                gl::FramebufferTexture2D(
+                    gl::FRAMEBUFFER,
+                    gl::COLOR_ATTACHMENT0,
+                    gl::TEXTURE_2D,
+                    scratch,
+                    0,
+                );
+                let status = gl::CheckFramebufferStatus(gl::FRAMEBUFFER);
+                gl::BindFramebuffer(gl::FRAMEBUFFER, self.fbo);
+                if status != gl::FRAMEBUFFER_COMPLETE {
+                    gl::DeleteFramebuffers(1, &fbo);
+                    gl::DeleteTextures(1, &scratch);
+                    return false;
+                }
+                self.bezel_pass.fbo = fbo;
+                self.bezel_pass.tex = scratch;
+                self.bezel_pass.size = self.size;
+            }
+        }
+        unsafe {
+            gl::BindFramebuffer(gl::FRAMEBUFFER, self.bezel_pass.fbo);
+            gl::Viewport(0, 0, self.size.0 as i32, self.size.1 as i32);
+            gl::Disable(gl::BLEND);
+            gl::UseProgram(self.bezel_pass.prog);
+            gl::Uniform4f(
+                self.bezel_pass.u_bezel_rect,
+                rect[0],
+                rect[1],
+                rect[2],
+                rect[3],
+            );
+            gl::ActiveTexture(gl::TEXTURE0);
+            gl::BindTexture(gl::TEXTURE_2D, self.tex);
+            gl::ActiveTexture(gl::TEXTURE1);
+            gl::BindTexture(gl::TEXTURE_2D, bezel_tex);
+        }
+        self.quad.draw();
+        unsafe {
+            gl::BindTexture(gl::TEXTURE_2D, 0);
+            gl::ActiveTexture(gl::TEXTURE0);
+        }
+        std::mem::swap(&mut self.fbo, &mut self.bezel_pass.fbo);
+        std::mem::swap(&mut self.tex, &mut self.bezel_pass.tex);
+        true
     }
 
     pub fn set_paper(&mut self, size: u32, gray: &[u8]) {
@@ -547,21 +691,6 @@ impl Compositor {
         let (x, y, w, h) = blit_rect(window, self.shake);
         self.blit_part(x, y, w, h, [0.0, 0.0, 1.0, 1.0]);
     }
-
-    fn panel_bezel(&self) -> Option<Draw> {
-        let tex = self
-            .game_bezel
-            .filter(|_| crate::bezel::framed(self.window))?;
-        let canvas = Canvas::of(self.window);
-        Some(Draw::Tex {
-            x: 0.0,
-            y: 0.0,
-            w: canvas.w,
-            h: canvas.h,
-            tex,
-            alpha: 1.0,
-        })
-    }
 }
 
 impl Compositor {
@@ -619,6 +748,11 @@ impl Drop for Compositor {
             gl::DeleteFramebuffers(1, &self.fbo);
             gl::DeleteTextures(1, &self.tex);
             gl::DeleteProgram(self.blit);
+            gl::DeleteProgram(self.bezel_pass.prog);
+            if self.bezel_pass.fbo != 0 {
+                gl::DeleteFramebuffers(1, &self.bezel_pass.fbo);
+                gl::DeleteTextures(1, &self.bezel_pass.tex);
+            }
             if let Some(turn) = &self.turn {
                 gl::DeleteProgram(turn.prog);
                 if turn.fbo != 0 {
