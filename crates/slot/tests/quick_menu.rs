@@ -349,12 +349,10 @@ impl PowerPlatform for RefreshPanel {
     fn set_rumble(&mut self, _: u16) {}
 }
 
-fn refresh_panel(
-    a: &mut App,
-    root: &Path,
-    supported: bool,
-    fail_high: bool,
-) -> Arc<Mutex<Vec<bool>>> {
+type RefreshRequests = Arc<Mutex<Vec<bool>>>;
+type RefreshEvents = Arc<Mutex<Vec<String>>>;
+
+fn refresh_panel(a: &mut App, root: &Path, supported: bool, fail_high: bool) -> RefreshRequests {
     refresh_panel_with_events(a, root, supported, fail_high).0
 }
 
@@ -363,7 +361,7 @@ fn refresh_panel_with_events(
     root: &Path,
     supported: bool,
     fail_high: bool,
-) -> (Arc<Mutex<Vec<bool>>>, Arc<Mutex<Vec<String>>>) {
+) -> (RefreshRequests, RefreshEvents) {
     let requests = Arc::new(Mutex::new(Vec::new()));
     let events = Arc::new(Mutex::new(Vec::new()));
     let panel = RefreshPanel {
