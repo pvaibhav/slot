@@ -289,6 +289,7 @@ fn fast_forward_steps_through_its_speeds_wraps_at_both_ends_and_saves_each_one()
 struct RefreshPanel {
     root: PathBuf,
     requests: Arc<Mutex<Vec<bool>>>,
+    events: Arc<Mutex<Vec<String>>>,
     supported: bool,
     high: bool,
     fail_high: bool,
@@ -301,6 +302,7 @@ impl PowerPlatform for RefreshPanel {
 
     fn set_high_refresh(&mut self, high: bool) -> bool {
         self.requests.lock().unwrap().push(high);
+        self.events.lock().unwrap().push(format!("refresh:{high}"));
         self.high = high && !self.fail_high;
         !high || !self.fail_high
     }
@@ -309,7 +311,12 @@ impl PowerPlatform for RefreshPanel {
         self.high
     }
 
-    fn set_backlight(&mut self, _: u8) {}
+    fn set_backlight(&mut self, step: u8) {
+        self.events
+            .lock()
+            .unwrap()
+            .push(format!("backlight:{step}"));
+    }
 
     fn battery(&self) -> Option<Battery> {
         None
@@ -348,16 +355,27 @@ fn refresh_panel(
     supported: bool,
     fail_high: bool,
 ) -> Arc<Mutex<Vec<bool>>> {
+    refresh_panel_with_events(a, root, supported, fail_high).0
+}
+
+fn refresh_panel_with_events(
+    a: &mut App,
+    root: &Path,
+    supported: bool,
+    fail_high: bool,
+) -> (Arc<Mutex<Vec<bool>>>, Arc<Mutex<Vec<String>>>) {
     let requests = Arc::new(Mutex::new(Vec::new()));
+    let events = Arc::new(Mutex::new(Vec::new()));
     let panel = RefreshPanel {
         root: root.to_path_buf(),
         requests: requests.clone(),
+        events: events.clone(),
         supported,
         high: false,
         fail_high,
     };
     a.set_power(Power::new(Box::new(panel), Duration::from_secs(60)));
-    requests
+    (requests, events)
 }
 
 #[test]
@@ -1898,9 +1916,20 @@ fn an_explicit_60_hz_diagnostic_setting_is_honoured_at_boot() {
         high_refresh: false,
         ..SlotState::default()
     });
-    let requests = refresh_panel(&mut a, d.path(), true, false);
+    let (requests, events) = refresh_panel_with_events(&mut a, d.path(), true, false);
     assert_eq!(*requests.lock().unwrap(), [false]);
+    assert_eq!(*events.lock().unwrap(), ["refresh:false", "backlight:6"]);
     assert!(!read_slot_state(d.path()).high_refresh);
+}
+
+#[test]
+fn cold_boot_blanks_the_backlight_while_switching_to_high_refresh() {
+    let (d, mut a, _) = on_carousel();
+    let (_, events) = refresh_panel_with_events(&mut a, d.path(), true, false);
+    assert_eq!(
+        *events.lock().unwrap(),
+        ["backlight:0", "refresh:true", "backlight:6"]
+    );
 }
 
 #[test]

@@ -5012,8 +5012,13 @@ impl App {
     }
 
     pub fn set_power(&mut self, mut power: Power) {
-        if power.supports_high_refresh() && !power.set_high_refresh(self.state.high_refresh) {
-            self.state.high_refresh = false;
+        if power.supports_high_refresh() {
+            if self.state.high_refresh {
+                power.set_backlight(0);
+            }
+            if !power.set_high_refresh(self.state.high_refresh) {
+                self.state.high_refresh = false;
+            }
         }
         power.set_backlight(self.state.brightness + 1);
         self.headphones = power.headphones();
