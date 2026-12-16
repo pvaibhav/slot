@@ -28,13 +28,8 @@ Each feature links to a [wiki](https://github.com/pvaibhav/slot/wiki) page with 
   panels. Other panel revisions keep their existing refresh rate.
 - **[Automatic CPU scaling](https://github.com/pvaibhav/slot/wiki/CPU-speed-and-battery)** with `schedutil` for GB, GBC, arqGBA, gpSP, and paused play.
   Running GBA games on mGBA use `performance` to keep frames on time.
-- **arqGBA is the default GBA core.** It keeps GBA games at full speed under `schedutil`, where mGBA
-  needs `performance`. Press Start on a cart to move it to mGBA or gpSP, or back. Save states belong
-  to the core that made them, so a game's mGBA states are there again when you switch back; battery
-  saves work on every core. GB and GBC games can use arqGBA too, and Gambatte stays their default.
-  arqGBA can link GBA games over the cable, and a friend who joins from mGBA or gpSP switches to
-  arqGBA for the link. That link is new and has only been tested between two simulated devices so
-  far. GB, GBC and Wireless Adapter links still need mGBA or gpSP.
+- **arqGBA is the default GBA core**, running full speed under `schedutil` with cheats and GBA link cable support.
+  Press Start on any cart to switch cores; battery saves work across all cores.
 - **[Authentic LCD shaders](https://github.com/pvaibhav/slot/wiki/Authentic-shader)** recreate the reflective screens' colours, pixel grid, ghosting,
   and glass, with shadows from the dots and bezel. Game Boy offers Game Boy, Pocket, and
   Light models. The default bezel is cut from Harlequin's dmg-3x art, with its glass and
@@ -94,7 +89,7 @@ your account. Everything else is automatic.
 A release of this fork uses upstream's version with a suffix. `v1.4.0-pvaibhav.1` is the
 first release built on upstream 1.4.0, and `v1.4.0-pvaibhav.2` would be the second.
 
-The current release is [v1.16.0-pvaibhav.2](https://github.com/pvaibhav/slot/releases/tag/v1.16.0-pvaibhav.2).
+The current release is [v1.16.0-pvaibhav.3](https://github.com/pvaibhav/slot/releases/tag/v1.16.0-pvaibhav.3).
 Its [release notes](RELEASE_NOTES.md) describe the changes since the previous fork release.
 
 ## Release cadence
