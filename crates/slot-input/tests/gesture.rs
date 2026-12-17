@@ -1188,3 +1188,16 @@ fn y_in_game_is_untouched() {
     assert_eq!(g.feed(Down(Y), 0), vec![GbaDown(Y)]);
     assert!(g.tick(slot_input::FAVORITE_HOLD_MS).is_empty());
 }
+
+#[test]
+fn holding_menu_does_not_swallow_the_system_keys() {
+    for (key, want) in [
+        (Btn::Lid, LidClose),
+        (Btn::Power, PowerPress),
+        (VolUp, VolumeUp),
+    ] {
+        let mut g = gestures();
+        g.feed(Down(Menu), 0);
+        assert_eq!(g.feed(Down(key), 100), vec![want], "{key:?}");
+    }
+}

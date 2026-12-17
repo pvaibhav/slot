@@ -387,18 +387,24 @@ impl Gestures {
                 *quiet = false;
             }
         }
-        if !matches!(b, Btn::Menu | Btn::Select) && self.menu_held() {
+        let system = matches!(
+            b,
+            Btn::Select | Btn::Menu | Btn::Power | Btn::Lid | Btn::VolUp | Btn::VolDown
+        );
+        let menu_shortcut = self.shortcut(Some(Mod::Menu), b);
+        if self.menu_held() && !matches!(b, Btn::Menu | Btn::Select) {
             self.menu_chorded = true;
             self.menu_down_at = None;
             self.menu_last_tap = None;
             self.menu_eject_fired = false;
-            return match self.shortcut(Some(Mod::Menu), b) {
-                Some(action) => self.hold(b, action),
-                None => {
+            match menu_shortcut {
+                Some(action) => return self.hold(b, action),
+                None if !system => {
                     self.held.push((b, Release::Send(Action::MenuChordUp(b))));
-                    vec![Action::MenuChordDown(b)]
+                    return vec![Action::MenuChordDown(b)];
                 }
-            };
+                None => {}
+            }
         }
         if self.chording(now) {
             let action = match b {
@@ -417,10 +423,6 @@ impl Gestures {
             }
             return self.fire(b, action, now);
         }
-        let system = matches!(
-            b,
-            Btn::Select | Btn::Menu | Btn::Power | Btn::Lid | Btn::VolUp | Btn::VolDown
-        );
         if self.context == Context::Game {
             if let Some(action) = self.shortcut(None, b) {
                 return self.fire(b, action, now);
