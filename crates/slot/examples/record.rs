@@ -28,10 +28,10 @@ struct Clip {
 }
 
 impl Clip {
-    fn start(path: String) -> Clip {
+    fn start(path: String, (w, h): (u32, u32)) -> Clip {
         let mut ffmpeg = Command::new("ffmpeg")
             .args(["-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgba"])
-            .args(["-s", &format!("{OUT_W}x{OUT_H}"), "-r", "60", "-i", "-"])
+            .args(["-s", &format!("{w}x{h}"), "-r", "60", "-i", "-"])
             .args(["-c:v", "libx264", "-preset", "slow", "-crf", "20"])
             .args(["-pix_fmt", "yuv420p", "-movflags", "+faststart", &path])
             .stdin(Stdio::piped())
@@ -189,6 +189,7 @@ fn main() {
     let mut clip: Option<Clip> = None;
     let present = Duration::from_secs_f64(1.0 / FPS);
     let mut due = std::time::Instant::now();
+    let size = compositor.frame_size();
     let mut run = |input: &mut Scripted, frame: &mut u64, clip: &mut Option<Clip>| {
         let loading = std::time::Instant::now();
         while frontend.core_settling() && loading.elapsed() < Duration::from_secs(5) {
@@ -228,7 +229,7 @@ fn main() {
                     Some(name) => format!("{out}/{name}.mp4"),
                     None => out.clone(),
                 };
-                clip = Some(Clip::start(path));
+                clip = Some(Clip::start(path, size));
             }
             Step::Cut => {
                 if let Some(done) = clip.take() {

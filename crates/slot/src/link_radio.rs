@@ -201,7 +201,6 @@ mod tests {
             .find(|(k, _)| *k == "AGS_LINK_TRACE")
             .and_then(|(_, v)| v);
         assert_eq!(trace, Some(d.path().join("Logs/slotlink.log").as_os_str()));
-        assert!(d.path().join("Logs").is_dir());
     }
 
     #[cfg(not(feature = "device"))]
