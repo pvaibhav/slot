@@ -60,6 +60,19 @@ fn a_ds_game_has_no_screen_shader_and_hides_the_row() {
     );
 }
 
+#[test]
+fn a_ds_game_hides_colour_correction_and_the_shortcut_leaves_gba_alone() {
+    let (d, mut a) = playing_ds();
+    assert!(
+        a.in_game_hidden()
+            .contains(&slot_ui::QuickRow::ColourCorrection),
+        "the Color Correction row is still offered in a DS game"
+    );
+    a.apply(slot_input::Action::ColourCorrectionToggle);
+    a.flush_state();
+    assert!(!slot_store::read_slot_state(d.path()).colour_correction_gba);
+}
+
 fn overlay_tile(root: &std::path::Path, dir: &str, name: &str, n: u32) {
     let dir = root.join("Overlays").join(dir);
     std::fs::create_dir_all(&dir).unwrap();

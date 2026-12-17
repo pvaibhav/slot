@@ -723,3 +723,20 @@ fn a_worn_label_with_no_art_found_says_there_are_no_other_labels() {
     assert!(texts.contains(&"No Other Labels".to_string()), "{texts:?}");
     assert!(!texts.contains(&"No Art Found".to_string()));
 }
+
+#[test]
+fn the_fetch_peel_cuts_from_the_shells_own_well() {
+    let c = cart(Platform::Gbc);
+    let (scale, well) = slot::studio_view::peel_well(&c);
+    assert_eq!(scale, 0.72);
+    assert_eq!(
+        well,
+        [
+            slot_ui::GB_LABEL_X,
+            slot_ui::GB_LABEL_Y,
+            slot_ui::GB_LABEL_W,
+            slot_ui::GB_LABEL_H,
+        ],
+        "a Game Boy Color folder cart in a notched shell peels from the notched well"
+    );
+}

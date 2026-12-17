@@ -681,6 +681,14 @@ pub fn tray(canvas_w: f32, cart: &slot_store::Cart) -> Tray {
     }
 }
 
+pub fn peel_well(cart: &slot_store::Cart) -> (f32, [u32; 4]) {
+    let scale = match cart.platform {
+        Platform::Gb | Platform::Gbc => 0.72,
+        _ => 1.0,
+    };
+    (scale, well_of(cart))
+}
+
 pub fn well_of(cart: &slot_store::Cart) -> [u32; 4] {
     #[cfg(feature = "nds")]
     if cart.platform == Platform::Nds {

@@ -395,3 +395,15 @@ fn the_tapped_game_move_is_dropped_when_the_hold_lifts_the_collection() {
     assert_eq!(read(d.path(), "Puzzlers.txt"), "gba/Apotris\ngb/Catrap\n");
     assert_eq!(read(d.path(), "order.txt"), "Puzzlers\nDozers\n");
 }
+
+#[test]
+fn the_level_keys_work_while_the_keyboard_is_open() {
+    let d = card();
+    let mut a = boot_with(d.path(), one_favorite());
+    to_keyboard(&mut a);
+    let before = (a.volume(), a.brightness());
+    a.apply(slot_input::Action::VolumeUp);
+    a.apply(slot_input::Action::BrightnessUp);
+    assert_eq!((a.volume(), a.brightness()), (before.0 + 5, before.1 + 1));
+    assert!(a.keyboard().is_some());
+}
