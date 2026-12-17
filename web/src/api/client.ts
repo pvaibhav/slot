@@ -210,9 +210,10 @@ export async function deleteGame(tag: string, id: number, rom: string, purge: bo
   if (!res.ok) throw new Error(`deleteGame ${res.status}`)
 }
 
-export async function renameGame(tag: string, id: number, name: string): Promise<void> {
+export async function renameGame(tag: string, id: number, name: string): Promise<number | null> {
   const res = await request(`${gameBase(tag, id)}/rename?name=${encodeURIComponent(name)}`, { method: 'POST' })
   if (!res.ok) throw new Error(`renameGame ${res.status}`)
+  return (await res.json()).id ?? null
 }
 
 export async function listGameSaves(tag: string, id: number): Promise<GameFile[]> {

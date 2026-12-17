@@ -270,7 +270,12 @@ pub fn games(root: &Path, mut req: Request) -> Reply {
             }
             match req.query.get("name") {
                 Some(name) => match rename(root, &index(), cart, name) {
-                    Ok(()) => ok(),
+                    Ok(rom) => {
+                        let id = carts(root, cart.platform)
+                            .iter()
+                            .position(|c| file_name(&c.rom) == rom);
+                        Reply::json(json!({ "ok": true, "id": id }))
+                    }
                     Err(r) => refused(r),
                 },
                 None => Reply::error(400, "name param required"),
@@ -539,14 +544,14 @@ pub fn sweep_names(root: &Path) {
             let name = format!("{clean}.{ext}");
             let old = file_name(&cart.rom);
             match rename(root, &index, &cart, &name) {
-                Ok(()) => eprintln!("slot: renamed {old:?} to {name:?}"),
+                Ok(_) => eprintln!("slot: renamed {old:?} to {name:?}"),
                 Err(r) => eprintln!("slot: left {old:?}: {}", r.message),
             }
         }
     }
 }
 
-fn rename(root: &Path, index: &Index, cart: &Cart, name: &str) -> Result<(), Refused> {
+fn rename(root: &Path, index: &Index, cart: &Cart, name: &str) -> Result<String, Refused> {
     let tag = cart.platform.dir_name();
     let new_rom = new_rom_name(cart, name)?;
     let new_stem = stem_of(&new_rom);
@@ -555,7 +560,7 @@ fn rename(root: &Path, index: &Index, cart: &Cart, name: &str) -> Result<(), Ref
     }
     let rom_name = file_name(&cart.rom);
     if new_rom == rom_name {
-        return Ok(());
+        return Ok(new_rom);
     }
     let mut plan: Vec<(PathBuf, PathBuf)> = Vec::new();
     plan.push((
@@ -611,7 +616,7 @@ fn rename(root: &Path, index: &Index, cart: &Cart, name: &str) -> Result<(), Ref
     refs::carry(root, cart.platform, &cart.stem, &new_stem, guide_move);
     forget_gift(root, cart.platform, &cart.stem, Some(&new_stem));
     super::carts::forget(root, cart.platform, &cart.stem);
-    Ok(())
+    Ok(new_rom)
 }
 
 fn file_entry(path: &Path, name: &str) -> Value {

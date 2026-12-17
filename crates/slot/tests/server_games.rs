@@ -162,6 +162,19 @@ fn rename_moves_save_label_and_guide() {
 }
 
 #[test]
+fn rename_answers_with_the_games_new_place_on_the_shelf() {
+    let (d, server) = start();
+    library(d.path());
+    let p = server.port();
+    let (status, body) = call(p, "POST", "/api/games/GBA/0/rename?name=Gamma.gba", b"");
+    assert_eq!(status, 200, "{body}");
+    assert_eq!(json(&body)["id"], 1);
+    let (_, game) = call(p, "GET", "/api/games/GBA/1", b"");
+    assert_eq!(json(&game)["rom"], "Gamma.gba");
+    server.stop();
+}
+
+#[test]
 fn rename_refuses_bad_names_and_moves_nothing() {
     let (d, server) = start();
     library(d.path());

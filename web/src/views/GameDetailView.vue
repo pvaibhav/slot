@@ -162,7 +162,10 @@ const actionItems = computed<DropdownItem[]>(() => {
 
 async function onRenameGame(newName: string) {
   try {
-    await renameGame(props.tag, romId.value, newName)
+    const id = await renameGame(props.tag, romId.value, newName)
+    if (id !== null && id !== romId.value) {
+      await router.replace(`/platform/${encodeURIComponent(props.tag)}/game/${id}/${activeTab.value}`)
+    }
     await loadGame()
   } catch {
     error.value = t('game.renameGameFailed')
