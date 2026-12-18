@@ -1,4 +1,4 @@
-use slot_input::{anywhere, Action, Contexts, Entry};
+use slot_input::{Action, Contexts, Entry};
 use slot_store::{Binding, CarouselAction, CarouselKeys, Controls, Modifier, ShortcutKeys};
 use slot_ui::QuickRow;
 
@@ -35,11 +35,7 @@ impl Table {
                         row,
                         binding,
                         action: Some(action),
-                        contexts: match (anywhere(action), binding.modifier) {
-                            (false, _) => Contexts::GAME,
-                            (true, None) => Contexts::GAME.with(Contexts::SHELF),
-                            (true, Some(_)) => Contexts::ALL,
-                        },
+                        contexts: Contexts::for_shortcut(action, binding.modifier.is_some()),
                     });
                 }
                 let a = row.carousel_action()?;

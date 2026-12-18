@@ -1,6 +1,5 @@
-use crate::stamp::{civil_from_days, days_from_civil, days_in_month};
+use crate::stamp::{civil_from_days, days_from_civil, days_in_month, DAY};
 
-const DAY: i64 = 86_400;
 const HOUR: i64 = 3600;
 
 #[derive(Copy, Clone)]

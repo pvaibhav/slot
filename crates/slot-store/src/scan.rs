@@ -184,6 +184,28 @@ pub fn is_hidden(p: &Path) -> bool {
         .is_some_and(|n| n.starts_with('.'))
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CardNameFault {
+    Empty,
+    TrailingSpaceOrDot,
+    BadChar,
+}
+
+pub fn card_name_fault(name: &str) -> Option<CardNameFault> {
+    if name.is_empty() {
+        Some(CardNameFault::Empty)
+    } else if name.ends_with([' ', '.']) {
+        Some(CardNameFault::TrailingSpaceOrDot)
+    } else if name
+        .chars()
+        .any(|c| c.is_control() || "\\/:*?\"<>|".contains(c))
+    {
+        Some(CardNameFault::BadChar)
+    } else {
+        None
+    }
+}
+
 pub fn clean_label(stem: &str) -> String {
     let mut bare = String::with_capacity(stem.len());
     let mut depth = 0u32;

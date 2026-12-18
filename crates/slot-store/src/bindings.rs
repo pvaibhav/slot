@@ -1,6 +1,7 @@
 use std::path::Path;
 
 use crate::atomic::atomic_write;
+use crate::config::CONFIG_DIR;
 use crate::platform::Platform;
 
 const CONTROLS_FILE: &str = "controls.txt";
@@ -442,26 +443,6 @@ impl Controls {
     pub fn set_game(&mut self, button: GameButton, binding: Option<Binding>) {
         self.game[button.index()] = binding;
     }
-
-    fn text(&self) -> String {
-        GameButton::ALL
-            .iter()
-            .map(|g| format!("{}={}\n", g.key(), Binding::key(self.game(*g))))
-            .collect()
-    }
-
-    fn parse(text: &str) -> Controls {
-        let mut c = Controls::default();
-        for (key, value) in text.lines().filter_map(|l| l.split_once('=')) {
-            let game = GameButton::ALL
-                .into_iter()
-                .find(|g| g.key().eq_ignore_ascii_case(key.trim()));
-            if let (Some(g), Some(binding)) = (game, Binding::parse(value)) {
-                c.set_game(g, binding);
-            }
-        }
-        c
-    }
 }
 
 #[derive(Copy, Clone, PartialEq, Eq, Debug)]
@@ -495,44 +476,69 @@ impl ShortcutKeys {
     }
 }
 
+fn read_bindings<A: Copy>(
+    root: &Path,
+    file: &str,
+    all: &[A],
+    key: fn(A) -> &'static str,
+) -> Vec<(A, Option<Binding>)> {
+    let text = std::fs::read_to_string(root.join(CONFIG_DIR).join(file)).unwrap_or_default();
+    text.lines()
+        .filter_map(|l| l.split_once('='))
+        .filter_map(|(k, value)| {
+            let action = all
+                .iter()
+                .copied()
+                .find(|a| key(*a).eq_ignore_ascii_case(k.trim()))?;
+            Some((action, Binding::parse(value)?))
+        })
+        .collect()
+}
+
+fn write_bindings<A: Copy>(
+    root: &Path,
+    file: &str,
+    all: &[A],
+    key: fn(A) -> &'static str,
+    get: impl Fn(A) -> Option<Binding>,
+) -> std::io::Result<()> {
+    let text: String = all
+        .iter()
+        .map(|a| format!("{}={}\n", key(*a), Binding::key(get(*a))))
+        .collect();
+    atomic_write(&root.join(CONFIG_DIR).join(file), text.as_bytes())
+}
+
 pub fn read_shortcuts(root: &Path) -> ShortcutKeys {
     let mut keys = ShortcutKeys::default();
-    let Ok(text) = std::fs::read_to_string(root.join("Config").join(SHORTCUTS_FILE)) else {
-        return keys;
-    };
-    for (key, value) in text.lines().filter_map(|l| l.split_once('=')) {
-        let shortcut = Shortcut::ALL
-            .into_iter()
-            .find(|s| s.key().eq_ignore_ascii_case(key.trim()));
-        if let (Some(shortcut), Some(binding)) = (shortcut, Binding::parse(value)) {
-            keys.set(shortcut, binding);
-        }
+    for (shortcut, binding) in read_bindings(root, SHORTCUTS_FILE, &Shortcut::ALL, Shortcut::key) {
+        keys.set(shortcut, binding);
     }
     keys
 }
 
 pub fn write_shortcuts(root: &Path, keys: &ShortcutKeys) -> std::io::Result<()> {
-    let text: String = Shortcut::ALL
-        .iter()
-        .map(|s| format!("{}={}\n", s.key(), Binding::key(keys.get(*s))))
-        .collect();
-    write(&root.join("Config").join(SHORTCUTS_FILE), &text)
-}
-
-fn write(path: &Path, text: &str) -> std::io::Result<()> {
-    if let Some(dir) = path.parent() {
-        std::fs::create_dir_all(dir)?;
-    }
-    atomic_write(path, text.as_bytes())
+    write_bindings(root, SHORTCUTS_FILE, &Shortcut::ALL, Shortcut::key, |s| {
+        keys.get(s)
+    })
 }
 
 pub fn read_controls(root: &Path) -> Controls {
-    std::fs::read_to_string(root.join("Config").join(CONTROLS_FILE))
-        .map_or_else(|_| Controls::default(), |text| Controls::parse(&text))
+    let mut c = Controls::default();
+    for (game, binding) in read_bindings(root, CONTROLS_FILE, &GameButton::ALL, GameButton::key) {
+        c.set_game(game, binding);
+    }
+    c
 }
 
 pub fn write_controls(root: &Path, c: &Controls) -> std::io::Result<()> {
-    write(&root.join("Config").join(CONTROLS_FILE), &c.text())
+    write_bindings(
+        root,
+        CONTROLS_FILE,
+        &GameButton::ALL,
+        GameButton::key,
+        |g| c.game(g),
+    )
 }
 
 #[derive(Copy, Clone, PartialEq, Eq, Debug)]
@@ -626,24 +632,23 @@ pub const COLLECTION_ACTIONS: [CarouselAction; 2] = [
 
 pub fn read_carousel(root: &Path) -> CarouselKeys {
     let mut keys = CarouselKeys::default();
-    let Ok(text) = std::fs::read_to_string(root.join("Config").join(CAROUSEL_FILE)) else {
-        return keys;
-    };
-    for (key, value) in text.lines().filter_map(|l| l.split_once('=')) {
-        let action = CarouselAction::ALL
-            .into_iter()
-            .find(|a| a.key().eq_ignore_ascii_case(key.trim()));
-        if let (Some(action), Some(binding)) = (action, Binding::parse(value)) {
-            keys.set(action, binding);
-        }
+    for (action, binding) in read_bindings(
+        root,
+        CAROUSEL_FILE,
+        &CarouselAction::ALL,
+        CarouselAction::key,
+    ) {
+        keys.set(action, binding);
     }
     keys
 }
 
 pub fn write_carousel(root: &Path, keys: &CarouselKeys) -> std::io::Result<()> {
-    let text: String = CarouselAction::ALL
-        .iter()
-        .map(|a| format!("{}={}\n", a.key(), Binding::key(keys.get(*a))))
-        .collect();
-    write(&root.join("Config").join(CAROUSEL_FILE), &text)
+    write_bindings(
+        root,
+        CAROUSEL_FILE,
+        &CarouselAction::ALL,
+        CarouselAction::key,
+        |a| keys.get(a),
+    )
 }

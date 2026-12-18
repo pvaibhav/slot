@@ -59,6 +59,27 @@ fn reuse(compositor: &mut Compositor, spare: &mut Vec<TexId>, face: &UndoFace) -
     (id, face.w, face.h)
 }
 
+fn pooled(
+    compositor: &mut Compositor,
+    pool: &mut Vec<TexId>,
+    at: &mut usize,
+    face: &UndoFace,
+) -> TexId {
+    let id = match pool.get(*at) {
+        Some(&id) => {
+            compositor.update_texture(id, face.w, face.h, &face.rgba);
+            id
+        }
+        None => {
+            let id = compositor.create_texture(face.w, face.h, &face.rgba);
+            pool.push(id);
+            id
+        }
+    };
+    *at += 1;
+    id
+}
+
 fn swap(compositor: &mut Compositor, at: &mut (TexId, u32, u32), face: &UndoFace) {
     compositor.update_texture(at.0, face.w, face.h, &face.rgba);
     *at = (at.0, face.w, face.h);
@@ -187,21 +208,7 @@ impl NetworkSync {
         }
         let mut at = 0;
         let pool = &mut self.pair_pool;
-        let mut up = |face: &UndoFace| {
-            let id = match pool.get(at) {
-                Some(&id) => {
-                    compositor.update_texture(id, face.w, face.h, &face.rgba);
-                    id
-                }
-                None => {
-                    let id = compositor.create_texture(face.w, face.h, &face.rgba);
-                    pool.push(id);
-                    id
-                }
-            };
-            at += 1;
-            (id, face.w, face.h)
-        };
+        let mut up = |face: &UndoFace| (pooled(compositor, pool, &mut at, face), face.w, face.h);
         let qr = now
             .url
             .as_deref()
@@ -299,21 +306,7 @@ impl NetworkSync {
         let pool = &mut self.pool;
         let mut at = 0;
         let canvas = app.canvas();
-        let tex = keyboard_faces(kb, canvas).upload(|f| {
-            let id = match pool.get(at) {
-                Some(&id) => {
-                    compositor.update_texture(id, f.w, f.h, &f.rgba);
-                    id
-                }
-                None => {
-                    let id = compositor.create_texture(f.w, f.h, &f.rgba);
-                    pool.push(id);
-                    id
-                }
-            };
-            at += 1;
-            id
-        });
+        let tex = keyboard_faces(kb, canvas).upload(|f| pooled(compositor, pool, &mut at, f));
         app.set_keyboard_tex(Some(tex));
         self.keys = Some(shape);
     }

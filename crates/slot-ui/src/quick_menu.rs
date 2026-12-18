@@ -945,23 +945,15 @@ pub fn quick_warning_value_face(text: &str, lit: bool) -> UndoFace {
 }
 
 pub(crate) fn quick_text_face(label: &str, colour: [u8; 3]) -> UndoFace {
-    let Some(font) = text::label_font() else {
-        return UndoFace {
-            rgba: Vec::new(),
-            w: 0,
-            h: 0,
-        };
-    };
-    let layout = text::fit(font, label, OUT_W as f32, 1, MENU_PX, MENU_PX);
-    let set = layout
-        .lines
-        .iter()
-        .map(|l| text::line_width(font, l, layout.px, layout.tracking))
-        .fold(0.0, f32::max);
-    let w = set.ceil() as u32 + 2 * MENU_PAD;
-    let mut rgba = vec![0u8; (w * MENU_H * 4) as usize];
-    text::draw_centred(&mut rgba, w, MENU_H, &layout, colour);
-    UndoFace { rgba, w, h: MENU_H }
+    text::line_face(
+        label,
+        OUT_W as f32,
+        MENU_PX,
+        MENU_PX,
+        MENU_H,
+        MENU_PAD,
+        colour,
+    )
 }
 
 pub fn quick_legend_faces(ink: [u8; 3]) -> [UndoFace; 8] {
@@ -1008,11 +1000,7 @@ pub fn add_legend(ink: [u8; 3], n: usize) -> UndoFace {
 
 pub fn quick_description_face(lines: &[&str]) -> UndoFace {
     let Some(font) = text::label_font() else {
-        return UndoFace {
-            rgba: Vec::new(),
-            w: 0,
-            h: 0,
-        };
+        return UndoFace::default();
     };
     let line_h = (DESCRIPTION_PX * 1.4).ceil() as u32;
     let faces: Vec<(Vec<u8>, u32)> = lines
@@ -1187,7 +1175,12 @@ pub fn prompt_legends(ink: [u8; 3], no: &str, yes: &str) -> [UndoFace; 2] {
 }
 
 /// `hint_on_right` puts the word after the button, for a legend parked on the left of the footer.
-fn with_hint(button: UndoFace, label: &str, ink: Option<[u8; 3]>, hint_on_right: bool) -> UndoFace {
+pub(crate) fn with_hint(
+    button: UndoFace,
+    label: &str,
+    ink: Option<[u8; 3]>,
+    hint_on_right: bool,
+) -> UndoFace {
     let word = match ink {
         Some(ink) => word_ink(label, ink),
         None => word_face(label),
@@ -1425,23 +1418,7 @@ impl QuickMenu<'_> {
             });
         }
         if let Some(bar) = quick_scroll(self.canvas, self.row, self.hidden) {
-            let x = self.canvas.w - SCROLL_INSET - SCROLL_W;
-            let ink = DIM_INK.map(|c| f32::from(c) / 255.0);
-            out.push(Draw::Rect {
-                x,
-                y: bar.y,
-                w: SCROLL_W,
-                h: bar.h,
-                colour: [ink[0], ink[1], ink[2], 0.3],
-            });
-            let lit = crate::hud::HUD_INK.map(|c| f32::from(c) / 255.0);
-            out.push(Draw::Rect {
-                x,
-                y: bar.thumb_y,
-                w: SCROLL_W,
-                h: bar.thumb_h,
-                colour: [lit[0], lit[1], lit[2], 1.0],
-            });
+            draw_scroll(self.canvas, bar, out);
         }
         if let Some((tex, w, h)) = self.description {
             let y = self.canvas.h - MOUTH_H - h as f32 - DESCRIPTION_GAP;
@@ -1501,9 +1478,9 @@ pub const QUICK_VISIBLE: usize = 6;
 
 const PANEL_VISIBLE: usize = 3;
 
-pub(crate) const SCROLL_INSET: f32 = 12.0;
+const SCROLL_INSET: f32 = 12.0;
 
-pub(crate) const SCROLL_W: f32 = 4.0;
+const SCROLL_W: f32 = 4.0;
 
 #[derive(Copy, Clone, PartialEq, Debug)]
 pub struct QuickScroll {
@@ -1540,13 +1517,21 @@ fn visible(canvas: Canvas, page: &[QuickRow]) -> usize {
 
 pub fn quick_window(canvas: Canvas, selected: QuickRow, hidden: &[QuickRow]) -> (usize, usize) {
     let count = selected.shown(hidden).len();
-    let fits = visible(canvas, selected.page());
-    if !scrolls(selected.page()) || count <= fits {
+    if !scrolls(selected.page()) {
         return (0, count);
     }
-    let at = selected.position(hidden);
-    let start = at.saturating_sub(fits / 2).min(count - fits);
-    (start, fits)
+    window(
+        count,
+        visible(canvas, selected.page()),
+        selected.position(hidden),
+    )
+}
+
+pub(crate) fn window(count: usize, fits: usize, at: usize) -> (usize, usize) {
+    if count <= fits {
+        return (0, count);
+    }
+    (at.saturating_sub(fits / 2).min(count - fits), fits)
 }
 
 pub fn quick_scroll(
@@ -1560,15 +1545,39 @@ pub fn quick_scroll(
         return None;
     }
     let y = quick_row_top_at(canvas, shown[start], selected, hidden);
+    Some(scroll_bar(y, len, shown.len(), selected.position(hidden)))
+}
+
+pub(crate) fn scroll_bar(y: f32, len: usize, count: usize, at: usize) -> QuickScroll {
     let h = QUICK_PITCH * len as f32;
-    let thumb_h = h / shown.len() as f32;
-    let along = selected.position(hidden) as f32 / (shown.len() - 1) as f32;
-    Some(QuickScroll {
+    let thumb_h = h / count as f32;
+    let along = at as f32 / (count - 1) as f32;
+    QuickScroll {
         y,
         h,
         thumb_y: y + (h - thumb_h) * along,
         thumb_h,
-    })
+    }
+}
+
+pub(crate) fn draw_scroll(canvas: Canvas, bar: QuickScroll, out: &mut Vec<Draw>) {
+    let x = canvas.w - SCROLL_INSET - SCROLL_W;
+    let ink = DIM_INK.map(|c| f32::from(c) / 255.0);
+    out.push(Draw::Rect {
+        x,
+        y: bar.y,
+        w: SCROLL_W,
+        h: bar.h,
+        colour: [ink[0], ink[1], ink[2], 0.3],
+    });
+    let lit = crate::hud::HUD_INK.map(|c| f32::from(c) / 255.0);
+    out.push(Draw::Rect {
+        x,
+        y: bar.thumb_y,
+        w: SCROLL_W,
+        h: bar.thumb_h,
+        colour: [lit[0], lit[1], lit[2], 1.0],
+    });
 }
 
 pub fn quick_row_top_at(

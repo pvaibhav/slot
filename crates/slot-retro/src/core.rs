@@ -1,8 +1,14 @@
+use std::ffi::CString;
 use std::fmt;
 use std::path::Path;
 
 use crate::link::Link;
 use crate::rumble::Rumble;
+
+pub(crate) fn c_path(path: &Path) -> Result<CString, CoreError> {
+    CString::new(path.as_os_str().as_encoded_bytes())
+        .map_err(|_| CoreError::Load(format!("{} contains a nul", path.display())))
+}
 
 pub const GBA_W: u32 = 240;
 pub const GBA_H: u32 = 160;

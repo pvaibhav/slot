@@ -107,18 +107,10 @@ pub fn write_selected_core(
     stem: &str,
     core: Core,
 ) -> std::io::Result<()> {
-    let path = root.join(SELECTED_CORE_FILE);
-    let existing = match std::fs::read_to_string(&path) {
-        Ok(text) => text,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
-        Err(e) => return Err(e),
-    };
-    let bare = crate::ini::set(&existing, stem, None)?;
-    let out = crate::ini::set(&bare, &core_key(platform, stem), Some(core.as_str()))?;
-    if let Some(dir) = path.parent() {
-        std::fs::create_dir_all(dir)?;
-    }
-    crate::atomic::atomic_write(&path, out.as_bytes())
+    crate::ini::edit(root, SELECTED_CORE_FILE, |text| {
+        let bare = crate::ini::set(&text, stem, None)?;
+        crate::ini::set(&bare, &core_key(platform, stem), Some(core.as_str()))
+    })
 }
 
 fn core_key(platform: Platform, stem: &str) -> String {

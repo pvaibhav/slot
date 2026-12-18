@@ -30,7 +30,7 @@ const STAGES: [(Stage, f64); 8] = [
     (Stage::Leave, 130.0),
 ];
 
-pub const SCENE_MS: f64 = 160.0 + 80.0 + 420.0 + 260.0 + 420.0 + 380.0 + 450.0 + 130.0;
+pub const SCENE_MS: f64 = crate::editing::stages_ms(&STAGES);
 
 pub fn stage_start(stage: Stage) -> f64 {
     STAGES

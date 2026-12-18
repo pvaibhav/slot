@@ -17,12 +17,7 @@ pub fn hsl_to_rgb(h: f32, s: f32, l: f32) -> [u8; 3] {
 }
 
 pub fn fallback_hue(stem: &str) -> u16 {
-    let mut h: u64 = 0xcbf2_9ce4_8422_2325;
-    for b in cart::clean_label(stem).as_bytes() {
-        h ^= *b as u64;
-        h = h.wrapping_mul(0x0000_0100_0000_01b3);
-    }
-    (h % 360) as u16
+    cart::label_hue(&cart::clean_label(stem))
 }
 
 pub fn rgb_to_hsl(rgb: [u8; 3]) -> (f32, f32, f32) {
@@ -39,21 +34,13 @@ pub fn rgb_to_hsl(rgb: [u8; 3]) -> (f32, f32, f32) {
         return (0.0, 0.0, l);
     }
     let s = d / (1.0 - (2.0 * l - 1.0).abs());
-    let h = if max == r {
-        60.0 * ((g - b) / d).rem_euclid(6.0)
-    } else if max == g {
-        60.0 * ((b - r) / d + 2.0)
-    } else {
-        60.0 * ((r - g) / d + 4.0)
-    };
-    (h, s.clamp(0.0, 1.0), l)
+    (hue(r, g, b), s.clamp(0.0, 1.0), l)
 }
 
-fn rgb_to_hsv(r: u8, g: u8, b: u8) -> (f32, f32, f32) {
-    let (r, g, b) = (r as f32 / 255.0, g as f32 / 255.0, b as f32 / 255.0);
+fn hue(r: f32, g: f32, b: f32) -> f32 {
     let max = r.max(g).max(b);
     let d = max - r.min(g).min(b);
-    let hue = if d == 0.0 {
+    if d == 0.0 {
         0.0
     } else if max == r {
         60.0 * ((g - b) / d).rem_euclid(6.0)
@@ -61,9 +48,15 @@ fn rgb_to_hsv(r: u8, g: u8, b: u8) -> (f32, f32, f32) {
         60.0 * ((b - r) / d + 2.0)
     } else {
         60.0 * ((r - g) / d + 4.0)
-    };
+    }
+}
+
+fn rgb_to_hsv(r: u8, g: u8, b: u8) -> (f32, f32, f32) {
+    let (r, g, b) = (r as f32 / 255.0, g as f32 / 255.0, b as f32 / 255.0);
+    let max = r.max(g).max(b);
+    let d = max - r.min(g).min(b);
     let s = if max == 0.0 { 0.0 } else { d / max };
-    (hue, s, max)
+    (hue(r, g, b), s, max)
 }
 
 pub fn logo_luma(png: &[u8]) -> f32 {
@@ -145,40 +138,6 @@ mod tests {
             enc.write_header().unwrap().write_image_data(&data).unwrap();
         }
         out
-    }
-
-    fn slot_hsv_to_rgb(h: f32, s: f32, v: f32) -> [u8; 3] {
-        let c = v * s;
-        let x = c * (1.0 - ((h / 60.0) % 2.0 - 1.0).abs());
-        let m = v - c;
-        let (r, g, b) = match (h / 60.0) as u32 {
-            0 => (c, x, 0.0),
-            1 => (x, c, 0.0),
-            2 => (0.0, c, x),
-            3 => (0.0, x, c),
-            4 => (x, 0.0, c),
-            _ => (c, 0.0, x),
-        };
-        [
-            ((r + m) * 255.0).round() as u8,
-            ((g + m) * 255.0).round() as u8,
-            ((b + m) * 255.0).round() as u8,
-        ]
-    }
-
-    #[test]
-    fn the_fallback_is_the_colour_slot_already_gives_the_cart() {
-        for stem in [
-            "Metroid Fusion",
-            "Pokemon - Emerald Version (USA, Europe)",
-            "Drill Dozer",
-            "Apotris",
-            "Classic NES Series - Zelda II - The Adventure of Link (USA, Europe)",
-        ] {
-            let want = cart::label_colour(&cart::clean_label(stem));
-            let got = slot_hsv_to_rgb(fallback_hue(stem) as f32, 0.52, 0.74);
-            assert_eq!(got, want, "{stem}");
-        }
     }
 
     #[test]

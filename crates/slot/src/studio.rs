@@ -1,7 +1,7 @@
 use slot_input::Btn;
 use slot_store::{Cart, Outline, Platform, ShellChoice, ShellFinish};
 use slot_ui::palette::{chip_grid, step, Chip, Dir, Placed};
-use slot_ui::{shell_for, shell_presets, Finish, Shell};
+use slot_ui::{shell_for, shell_presets};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Row {
@@ -96,14 +96,6 @@ pub struct Studio {
     pub marker_below: bool,
 }
 
-fn finish_of(shell: Shell) -> ShellFinish {
-    match shell.finish {
-        Finish::Solid => ShellFinish::Solid,
-        Finish::Translucent => ShellFinish::Clear,
-        Finish::Glitter => ShellFinish::Glitter,
-    }
-}
-
 fn digits_of(rgb: [u8; 3]) -> [u8; 6] {
     [
         rgb[0] >> 4,
@@ -156,7 +148,7 @@ impl Studio {
             auto: ShellChoice {
                 outline: Outline::Auto,
                 colour: auto.colour,
-                finish: finish_of(auto),
+                finish: auto.finish.stored(),
             },
             left_label: 0,
             marker_below: false,
@@ -372,7 +364,7 @@ impl Studio {
                 self.shell = Some(ShellChoice {
                     outline: self.current_shell().outline,
                     colour: preset.colour,
-                    finish: finish_of(preset),
+                    finish: preset.finish.stored(),
                 });
             }
             (Target::Label, Chip::Current) => self.ground = self.opened_ground,
@@ -748,7 +740,7 @@ const APPLY_STAGES: [(ApplyStage, f64); 5] = [
     (ApplyStage::Roll, 220.0),
 ];
 
-pub const APPLY_MS: f64 = 240.0 + 200.0 + 130.0 + 220.0 + 220.0;
+pub const APPLY_MS: f64 = crate::editing::stages_ms(&APPLY_STAGES);
 
 pub fn apply_stage(elapsed_ms: f64) -> (ApplyStage, f32) {
     let mut t = elapsed_ms.max(0.0);
@@ -790,12 +782,9 @@ pub struct Slip {
 impl Slip {
     pub fn y(&self, now: f64) -> f32 {
         let t = (((now - self.t0) / self.ms).clamp(0.0, 1.0)) as f32;
-        let e = if self.y0 < 0.0 {
-            t
-        } else if t < 0.5 {
-            2.0 * t * t
-        } else {
-            1.0 - (-2.0 * t + 2.0).powi(2) / 2.0
+        let e = match self.y0 < 0.0 {
+            true => t,
+            false => crate::editing::ease_in_out_quad(t),
         };
         self.y0 + (self.y1 - self.y0) * e
     }

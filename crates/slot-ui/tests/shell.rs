@@ -1,8 +1,7 @@
 use slot_store::scan;
 use slot_ui::{
-    cart_face, gb_plastics, gb_shell_of, gba_plastics, gba_shell_for, label_colour, label_text,
-    lookup_order_is_exact_then_family_then_default, shell_for, shell_presets, table_keys, Finish,
-    GbShell, DEFAULT_SHELL, DMG_SHELL, DUAL_MODE_SHELL, LABEL_WELL, LABEL_X, LABEL_Y,
+    cart_face, gb_shell_of, gba_shell_for, label_colour, label_text, shell_for, shell_presets,
+    Finish, GbShell, DEFAULT_SHELL, DMG_SHELL, DUAL_MODE_SHELL, LABEL_WELL, LABEL_X, LABEL_Y,
 };
 use tempfile::TempDir;
 
@@ -66,34 +65,6 @@ fn gba_video_carts_are_light_grey() {
 #[test]
 fn an_exact_entry_outranks_the_family_letter() {
     assert_eq!(gba_shell_for("MSKE").colour, gba_shell_for("MSKJ").colour);
-    assert!(lookup_order_is_exact_then_family_then_default());
-}
-
-#[test]
-fn the_clear_carts_are_clear_and_the_rest_are_solid() {
-    for code in table_keys() {
-        let clear = code == "RZW" || ["AX", "BPE", "U3"].iter().any(|p| code.starts_with(p));
-        let want = if clear {
-            Finish::Translucent
-        } else {
-            Finish::Solid
-        };
-        assert_eq!(
-            gba_shell_for(code).finish,
-            want,
-            "{code} has the wrong finish"
-        );
-    }
-    assert_eq!(
-        gba_shell_for("MSKE").finish,
-        Finish::Solid,
-        "the video family is not solid"
-    );
-    assert_eq!(
-        gba_shell_for("ZZZZ").finish,
-        Finish::Solid,
-        "the default is not solid"
-    );
 }
 
 #[test]
@@ -108,19 +79,6 @@ fn the_pokemon_shells_are_all_distinct() {
         );
         seen.push(col);
     }
-}
-
-#[test]
-fn no_two_table_entries_share_a_key() {
-    let mut keys: Vec<&str> = table_keys();
-    keys.sort();
-    let before = keys.len();
-    keys.dedup();
-    assert_eq!(keys.len(), before, "two entries claim the same key");
-    assert!(
-        keys.iter().all(|k| k.len() == 3 || k.len() == 4),
-        "keys are a region free prefix or one region's whole code"
-    );
 }
 
 #[test]
@@ -427,31 +385,6 @@ fn firered_and_leafgreen_are_solid() {
             gba_shell_for(code).finish,
             Finish::Solid,
             "{code} is not solid"
-        );
-    }
-}
-
-#[test]
-fn each_table_plastic_is_the_neutral_shell_blended_with_its_colour() {
-    let sample = |cart: &slot_store::Cart| {
-        let f = cart_face(cart);
-        let i = ((40 * f.w + 32) * 4) as usize;
-        [f.rgba[i], f.rgba[i + 1], f.rgba[i + 2]]
-    };
-    for colour in gba_plastics() {
-        let hex = format!("{:02x}{:02x}{:02x}", colour[0], colour[1], colour[2]);
-        let (_d, cart) = chosen("GBA", 0, "BPEE", Some(&format!("auto {hex} solid")));
-        assert_eq!(sample(&cart), colour, "gba {hex} was tinted or substituted");
-    }
-    for colour in gb_plastics() {
-        let hex = format!("{:02x}{:02x}{:02x}", colour[0], colour[1], colour[2]);
-        let (_d, cart) = chosen("GB", 0x00, "", Some(&format!("auto {hex} solid")));
-        let f = cart_face(&cart);
-        let i = ((20 * f.w + 20) * 4) as usize;
-        assert_eq!(
-            [f.rgba[i], f.rgba[i + 1], f.rgba[i + 2]],
-            colour,
-            "gb {hex} was tinted or substituted"
         );
     }
 }

@@ -62,12 +62,14 @@ pub fn cached_class(rom: &Path) -> Class {
     }
 }
 
+pub fn is_dmg_only(rom: &Path) -> bool {
+    cached_header(rom).is_some_and(|h| h.class() == Class::Original)
+}
+
 pub fn title(rom: &Path) -> Option<String> {
     let mut buf = [0u8; TITLE_LEN];
     read_at(rom, TITLE_OFF, &mut buf)?;
-    let end = buf.iter().position(|b| *b == 0).unwrap_or(buf.len());
-    let text = std::str::from_utf8(&buf[..end]).ok()?.trim();
-    (!text.is_empty()).then(|| text.to_string())
+    crate::gba::text_from_bytes(&buf)
 }
 
 pub fn cgb_flag(rom: &Path) -> Option<u8> {

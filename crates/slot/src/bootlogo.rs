@@ -1,7 +1,9 @@
-use std::fs::{self, File};
+use std::fs;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
 use std::process::Command;
+
+use slot_store::atomic_write;
 
 pub const CARD_LOGO: &str = "System/bootlogo.bmp";
 pub const USER_LOGO: &str = "Config/bootlogo.bmp";
@@ -176,14 +178,14 @@ pub fn install(logo: &Logo, dir: &Path) -> io::Result<Outcome> {
     };
     if let Some(current) = &current {
         if original.is_none() {
-            replace(dir, ORIGINAL, current)?;
+            atomic_write(&dir.join(ORIGINAL), current)?;
         }
         if current.len() == logo.len() {
             overwrite(dir, LOGO, &logo)?;
             return Ok(Outcome::Installed);
         }
     }
-    replace(dir, LOGO, &logo)?;
+    atomic_write(&dir.join(LOGO), &logo)?;
     Ok(Outcome::Installed)
 }
 
@@ -191,16 +193,6 @@ fn overwrite(dir: &Path, name: &str, bytes: &[u8]) -> io::Result<()> {
     let mut f = fs::OpenOptions::new().write(true).open(dir.join(name))?;
     f.write_all(bytes)?;
     f.sync_all()
-}
-
-fn replace(dir: &Path, name: &str, bytes: &[u8]) -> io::Result<()> {
-    let tmp = dir.join("bootlogo.tmp");
-    let mut f = File::create(&tmp)?;
-    f.write_all(bytes)?;
-    f.sync_all()?;
-    drop(f);
-    fs::rename(&tmp, dir.join(name))?;
-    File::open(dir)?.sync_all()
 }
 
 pub fn chosen(card: &Path) -> Option<Logo> {
@@ -226,10 +218,7 @@ pub fn remember(card: &Path) {
         return;
     };
     let copy = card.join(INSTALLED_COPY);
-    let (Some(dir), Some(name)) = (copy.parent(), copy.file_name().and_then(|n| n.to_str())) else {
-        return;
-    };
-    if let Err(e) = fs::create_dir_all(dir).and_then(|_| replace(dir, name, &logo)) {
+    if let Err(e) = atomic_write(&copy, &logo) {
         eprintln!("slot: bootlogo: could not keep the installed copy: {e}");
     }
 }

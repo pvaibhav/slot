@@ -82,7 +82,6 @@ pub struct Frontend {
     overlay: OverlaySync,
     look: Option<ShelfLook>,
     link_shot: Option<TexId>,
-    link_shot_size: (u32, u32),
     link_shot_shown: bool,
 }
 
@@ -243,8 +242,7 @@ fn sync_studio(app: &mut App, compositor: &mut Compositor, st: &mut StudioSync) 
     }
     for (text, style) in app.studio_wanted_text() {
         let mut face = match style {
-            Style::Heading => slot_ui::heading_face(&text),
-            Style::Digit | Style::DigitOn => menu_face(&text),
+            Style::Heading | Style::Digit | Style::DigitOn => menu_face(&text),
             Style::Detail => menu_detail_face(&text),
         };
         if style == Style::DigitOn {
@@ -651,7 +649,6 @@ impl Frontend {
             look: None,
             grounds: None,
             link_shot: None,
-            link_shot_size: (0, 0),
             link_shot_shown: false,
         }
     }
@@ -1125,18 +1122,7 @@ impl Frontend {
         if rgba.len() < (w * h * 4) as usize {
             return;
         }
-        let tex = match self.link_shot {
-            Some(id) if self.link_shot_size == (w, h) => {
-                compositor.update_texture(id, w, h, &rgba);
-                id
-            }
-            _ => {
-                let id = compositor.create_texture_nearest(w, h, &rgba);
-                self.link_shot = Some(id);
-                self.link_shot_size = (w, h);
-                id
-            }
-        };
+        let tex = upload_rgba_nearest(compositor, &mut self.link_shot, w, h, &rgba);
         self.session.app_mut().set_link_shot(Some(tex));
         self.link_shot_shown = true;
     }
@@ -1919,17 +1905,7 @@ fn sync_gallery(app: &mut App, compositor: &mut Compositor, state: &mut Switcher
                 }
             }
             Want::Full if state.full_wanted.as_ref() == Some(&l.path) => {
-                let id = match state.shot {
-                    Some(id) => {
-                        compositor.update_texture(id, l.w, l.h, &l.rgba);
-                        id
-                    }
-                    None => {
-                        let id = compositor.create_texture_nearest(l.w, l.h, &l.rgba);
-                        state.shot = Some(id);
-                        id
-                    }
-                };
+                let id = upload_rgba_nearest(compositor, &mut state.shot, l.w, l.h, &l.rgba);
                 app.set_shot_face(Some((id, l.w, l.h)));
                 state.full_pending = None;
                 if let Some(at) = state.full_asked.take() {
@@ -2053,17 +2029,7 @@ fn sync_game_bezel(app: &mut App, compositor: &mut Compositor, state: &mut Bezel
                 .2
                 .and_then(|kind| default_game_bezel_face(platform == Console::Gbc, kind, w, h)),
         };
-        let tex = rgba.map(|rgba| match state.tex {
-            Some(id) => {
-                compositor.update_texture(id, w, h, &rgba);
-                id
-            }
-            None => {
-                let id = compositor.create_texture(w, h, &rgba);
-                state.tex = Some(id);
-                id
-            }
-        });
+        let tex = rgba.map(|rgba| upload_rgba(compositor, &mut state.tex, w, h, &rgba));
         app.set_game_bezel(tex);
         state.image = Some(shown);
     }
@@ -2160,18 +2126,9 @@ fn sync_overlay(app: &mut App, compositor: &mut Compositor, state: &mut OverlayS
         if state.labels[at] == label {
             continue;
         }
-        let (dim, lit) = (
-            quick_value_face(&label, false),
-            quick_value_face(&label, true),
-        );
-        let (dim_size, lit_size) = ((dim.w, dim.h), (lit.w, lit.h));
-        let dim = upload(compositor, &mut state.faces[at].0, dim);
-        let lit = upload(compositor, &mut state.faces[at].1, lit);
-        app.set_quick_overlay_faces(
-            platform,
-            (dim, dim_size.0, dim_size.1),
-            (lit, lit_size.0, lit_size.1),
-        );
+        let (dim, lit) = &mut state.faces[at];
+        let [dim, lit] = quick_value_pair(compositor, dim, lit, &label);
+        app.set_quick_overlay_faces(platform, dim, lit);
         state.labels[at] = label;
     }
 }
@@ -2301,14 +2258,7 @@ fn sync_picking(app: &mut App, compositor: &mut Compositor, state: &mut PickingS
     }
     if n > 1 && app.count_badge_count() != Some(n) {
         let f = slot_ui::count_badge_face(n);
-        let id = match state.badge {
-            Some(id) => {
-                compositor.update_texture(id, f.w, f.h, &f.rgba);
-                id
-            }
-            None => compositor.create_texture(f.w, f.h, &f.rgba),
-        };
-        state.badge = Some(id);
+        let id = upload_rgba(compositor, &mut state.badge, f.w, f.h, &f.rgba);
         app.set_count_badge((id, f.w, f.h), n);
     }
 }
@@ -2331,17 +2281,7 @@ fn sync_wallpaper(app: &mut App, compositor: &mut Compositor, state: &mut Wallpa
                 .map(|root| root.join("Wallpapers").join(name))
                 .and_then(|path| wallpaper_face(&path, w, h))
             {
-                let id = match state.tex {
-                    Some(id) => {
-                        compositor.update_texture(id, w, h, &rgba);
-                        id
-                    }
-                    None => {
-                        let id = compositor.create_texture(w, h, &rgba);
-                        state.tex = Some(id);
-                        id
-                    }
-                };
+                let id = upload_rgba(compositor, &mut state.tex, w, h, &rgba);
                 app.set_wallpaper(id);
             }
         }
@@ -2353,14 +2293,8 @@ fn sync_wallpaper(app: &mut App, compositor: &mut Compositor, state: &mut Wallpa
     if state.label == label {
         return;
     }
-    let (dim, lit) = (
-        quick_value_face(&label, false),
-        quick_value_face(&label, true),
-    );
-    let (dim_size, lit_size) = ((dim.w, dim.h), (lit.w, lit.h));
-    let dim = upload(compositor, &mut state.dim, dim);
-    let lit = upload(compositor, &mut state.lit, lit);
-    app.set_quick_wallpaper_faces((dim, dim_size.0, dim_size.1), (lit, lit_size.0, lit_size.1));
+    let [dim, lit] = quick_value_pair(compositor, &mut state.dim, &mut state.lit, &label);
+    app.set_quick_wallpaper_faces(dim, lit);
     state.label = label;
 }
 
@@ -2372,14 +2306,8 @@ fn sync_quick_clock(app: &mut App, compositor: &mut Compositor, state: &mut Quic
     if text == state.shown {
         return;
     }
-    let (dim, lit) = (
-        quick_value_face(&text, false),
-        quick_value_face(&text, true),
-    );
-    let (dim_size, lit_size) = ((dim.w, dim.h), (lit.w, lit.h));
-    let dim = upload(compositor, &mut state.dim, dim);
-    let lit = upload(compositor, &mut state.lit, lit);
-    app.set_quick_clock_faces((dim, dim_size.0, dim_size.1), (lit, lit_size.0, lit_size.1));
+    let [dim, lit] = quick_value_pair(compositor, &mut state.dim, &mut state.lit, &text);
+    app.set_quick_clock_faces(dim, lit);
     state.shown = text;
 }
 
@@ -2391,14 +2319,8 @@ fn sync_quick_network(app: &mut App, compositor: &mut Compositor, state: &mut Qu
     if text == state.shown {
         return;
     }
-    let (dim, lit) = (
-        quick_value_face(&text, false),
-        quick_value_face(&text, true),
-    );
-    let (dim_size, lit_size) = ((dim.w, dim.h), (lit.w, lit.h));
-    let dim = upload(compositor, &mut state.dim, dim);
-    let lit = upload(compositor, &mut state.lit, lit);
-    app.set_quick_network_faces((dim, dim_size.0, dim_size.1), (lit, lit_size.0, lit_size.1));
+    let [dim, lit] = quick_value_pair(compositor, &mut state.dim, &mut state.lit, &text);
+    app.set_quick_network_faces(dim, lit);
     state.shown = text;
 }
 
@@ -2420,14 +2342,12 @@ fn sync_quick_romm(app: &mut App, compositor: &mut Compositor, state: &mut [Quic
             slot.shown = text;
             continue;
         }
-        let (dim, lit) = (
-            quick_value_face(&text, false),
-            quick_value_face(&text, true),
-        );
-        let (dim_size, lit_size) = ((dim.w, dim.h), (lit.w, lit.h));
-        let dim = upload(compositor, &mut slot.dim, dim);
-        let lit = upload(compositor, &mut slot.lit, lit);
-        *face = Some([(dim, dim_size.0, dim_size.1), (lit, lit_size.0, lit_size.1)]);
+        *face = Some(quick_value_pair(
+            compositor,
+            &mut slot.dim,
+            &mut slot.lit,
+            &text,
+        ));
         slot.shown = text;
     }
     app.set_quick_romm_faces(faces);
@@ -2441,11 +2361,8 @@ fn sync_quick_palette(app: &mut App, compositor: &mut Compositor, state: &mut Qu
     if text == state.shown {
         return;
     }
-    let (dim, lit) = (quick_value_face(text, false), quick_value_face(text, true));
-    let (dim_size, lit_size) = ((dim.w, dim.h), (lit.w, lit.h));
-    let dim = upload(compositor, &mut state.dim, dim);
-    let lit = upload(compositor, &mut state.lit, lit);
-    app.set_quick_palette_faces((dim, dim_size.0, dim_size.1), (lit, lit_size.0, lit_size.1));
+    let [dim, lit] = quick_value_pair(compositor, &mut state.dim, &mut state.lit, text);
+    app.set_quick_palette_faces(dim, lit);
     state.shown = text;
 }
 
@@ -2453,11 +2370,7 @@ const BUNDLED_LOGO: &[u8] = include_bytes!("../../../card/System/bootlogo.bmp");
 
 fn bundled_logo() -> (CartFace, [f32; 4]) {
     let Some(bmp) = crate::bootlogo::decode(BUNDLED_LOGO) else {
-        let face = CartFace {
-            rgba: Vec::new(),
-            w: 0,
-            h: 0,
-        };
+        let face = CartFace::default();
         return (face, [0.0, 0.0, 0.0, 1.0]);
     };
     let ground = bmp.rgb.first().copied().unwrap_or([0, 0, 0]);
@@ -2672,6 +2585,19 @@ fn upload(compositor: &mut Compositor, slot: &mut Option<TexId>, face: slot_ui::
     upload_rgba(compositor, slot, face.w, face.h, &face.rgba)
 }
 
+fn quick_value_pair(
+    compositor: &mut Compositor,
+    dim: &mut Option<TexId>,
+    lit: &mut Option<TexId>,
+    text: &str,
+) -> [(TexId, u32, u32); 2] {
+    [(dim, false), (lit, true)].map(|(slot, lit)| {
+        let face = quick_value_face(text, lit);
+        let (w, h) = (face.w, face.h);
+        (upload(compositor, slot, face), w, h)
+    })
+}
+
 fn upload_hand(
     compositor: &mut Compositor,
     slots: &mut [Option<TexId>; 6],
@@ -2723,13 +2649,41 @@ fn upload_rgba(
     h: u32,
     rgba: &[u8],
 ) -> TexId {
+    upload_with(compositor, slot, w, h, rgba, Compositor::create_texture)
+}
+
+fn upload_rgba_nearest(
+    compositor: &mut Compositor,
+    slot: &mut Option<TexId>,
+    w: u32,
+    h: u32,
+    rgba: &[u8],
+) -> TexId {
+    upload_with(
+        compositor,
+        slot,
+        w,
+        h,
+        rgba,
+        Compositor::create_texture_nearest,
+    )
+}
+
+fn upload_with(
+    compositor: &mut Compositor,
+    slot: &mut Option<TexId>,
+    w: u32,
+    h: u32,
+    rgba: &[u8],
+    create: fn(&mut Compositor, u32, u32, &[u8]) -> TexId,
+) -> TexId {
     match *slot {
         Some(id) => {
             compositor.update_texture(id, w, h, rgba);
             id
         }
         None => {
-            let id = compositor.create_texture(w, h, rgba);
+            let id = create(compositor, w, h, rgba);
             *slot = Some(id);
             id
         }

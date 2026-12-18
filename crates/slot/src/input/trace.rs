@@ -1,6 +1,8 @@
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
-use super::evdev::{device_name, Ev, Keymap, ABS_HAT0X, ABS_HAT0Y, EV_ABS, EV_KEY, EV_SW, SW_LID};
+use super::evdev::{
+    device_name, event_nodes, Ev, Keymap, ABS_HAT0X, ABS_HAT0Y, EV_ABS, EV_KEY, EV_SW, SW_LID,
+};
 
 pub const TRACE_VAR: &str = "SLOT_TRACE_INPUT";
 
@@ -12,18 +14,9 @@ pub fn enabled() -> bool {
 
 pub fn survey(keymap: Keymap, dev: &Path, sys: &Path) -> Vec<String> {
     let opened = keymap.pick_devices(dev, sys);
-    let Ok(entries) = std::fs::read_dir(dev) else {
+    let Some(nodes) = event_nodes(dev) else {
         return vec![format!("no {} to survey", dev.display())];
     };
-    let mut nodes: Vec<PathBuf> = entries
-        .filter_map(|e| e.ok())
-        .map(|e| e.path())
-        .filter(|p| {
-            p.file_name()
-                .is_some_and(|n| n.to_string_lossy().starts_with("event"))
-        })
-        .collect();
-    nodes.sort();
     nodes
         .iter()
         .map(|node| {

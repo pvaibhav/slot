@@ -167,15 +167,8 @@ pub fn palette_for(
     rom: &Path,
     link: Option<u8>,
 ) -> Option<GbColors> {
-    (link.is_none() && platform.hardware() != Platform::Gba && dmg_only(rom)).then_some(chosen)
-}
-
-pub fn dmg_only(rom: &Path) -> bool {
-    use std::io::Read;
-    let mut header = [0u8; 0x150];
-    std::fs::File::open(rom)
-        .and_then(|mut f| f.read_exact(&mut header))
-        .is_ok_and(|_| header[0x143] & 0x80 == 0)
+    (link.is_none() && platform.hardware() != Platform::Gba && slot_store::gb::is_dmg_only(rom))
+        .then_some(chosen)
 }
 
 fn report_missing(core: Core, paths: &[PathBuf]) {

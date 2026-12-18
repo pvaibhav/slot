@@ -8,31 +8,25 @@ fn rows(text: &str) -> impl Iterator<Item = Vec<&str>> {
 }
 
 pub fn parse_scan(text: &str) -> Vec<Scanned> {
+    strongest(rows(text).filter_map(|f| {
+        let signal = f.get(2)?.trim().parse().ok()?;
+        let flags = f.get(3)?;
+        let ssid = unescape(f.get(4)?);
+        Some(Scanned {
+            ssid,
+            signal,
+            secured: flags.contains("WPA") || flags.contains("WEP"),
+        })
+    }))
+}
+
+pub(crate) fn strongest(found: impl IntoIterator<Item = Scanned>) -> Vec<Scanned> {
     let mut out: Vec<Scanned> = Vec::new();
-    for f in rows(text) {
-        let (Some(signal), Some(flags), Some(ssid)) = (
-            f.get(2).and_then(|v| v.trim().parse().ok()),
-            f.get(3),
-            f.get(4),
-        ) else {
-            continue;
-        };
-        if ssid.is_empty() {
-            continue;
-        }
-        let secured = flags.contains("WPA") || flags.contains("WEP");
-        let ssid = unescape(ssid);
-        match out.iter_mut().find(|n| n.ssid == ssid) {
-            Some(n) if n.signal < signal => {
-                n.signal = signal;
-                n.secured = secured;
-            }
+    for n in found.into_iter().filter(|n| !n.ssid.is_empty()) {
+        match out.iter_mut().find(|o| o.ssid == n.ssid) {
+            Some(o) if o.signal < n.signal => *o = n,
             Some(_) => {}
-            None => out.push(Scanned {
-                ssid,
-                signal,
-                secured,
-            }),
+            None => out.push(n),
         }
     }
     out.sort_by(|a, b| b.signal.cmp(&a.signal).then_with(|| a.ssid.cmp(&b.ssid)));

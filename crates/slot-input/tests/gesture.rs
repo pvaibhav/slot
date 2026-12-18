@@ -1043,10 +1043,7 @@ fn shelf(extra: Vec<(Chord, slot_input::Action)>) -> Gestures {
         .map(|(chord, action)| slot_input::Entry {
             chord,
             action,
-            contexts: match slot_input::anywhere(action) {
-                true => slot_input::Contexts::ALL,
-                false => slot_input::Contexts::GAME,
-            },
+            contexts: slot_input::Contexts::for_shortcut(action, chord.modifier.is_some()),
         })
         .collect();
     entries.extend(extra.into_iter().map(|(chord, action)| slot_input::Entry {

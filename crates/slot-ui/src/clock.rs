@@ -4,8 +4,8 @@ use slot_store::{civil_from_days, days_from_civil, days_in_month, parse_stamp, Z
 use crate::plate::UndoFace;
 use crate::power_menu::{MENU_H, MENU_INK, MENU_PAD, MENU_PX};
 use crate::quick_menu::{
-    draw_menu_ground, legend_y, quick_value_face, DIM_INK, POINTER_BLEED, POINTER_GAP, QUICK_EDGE,
-    QUICK_LABEL_X, QUICK_PITCH, QUICK_VISIBLE, TYPE_DROP,
+    draw_menu_ground, draw_scroll, legend_y, quick_value_face, scroll_bar, window, POINTER_BLEED,
+    POINTER_GAP, QUICK_EDGE, QUICK_LABEL_X, QUICK_PITCH, QUICK_VISIBLE, TYPE_DROP,
 };
 use crate::text;
 
@@ -17,8 +17,6 @@ const YEAR_MAX: i64 = 2099;
 const CARET_H: f32 = 3.0;
 const CITY_PAGE: usize = QUICK_VISIBLE;
 const TITLE_GAP: f32 = 24.0;
-const SCROLL_INSET: f32 = 12.0;
-const SCROLL_W: f32 = 4.0;
 
 pub fn clock_label(stamp: &str) -> String {
     parse_stamp(stamp).map(hhmm).unwrap_or_default()
@@ -306,8 +304,7 @@ impl ClockPicker {
     fn window(&self) -> (usize, usize, usize) {
         match self.choosing {
             Some(i) => {
-                let len = CITY_PAGE.min(Zone::ALL.len());
-                let start = i.saturating_sub(len / 2).min(Zone::ALL.len() - len);
+                let (start, len) = window(Zone::ALL.len(), CITY_PAGE, i);
                 (start, len, i - start)
             }
             None => (0, self.rows().len(), self.row),
@@ -489,32 +486,9 @@ impl ClockScreen<'_> {
             }
         }
         if self.picker.choosing.is_some() {
-            self.draw_scroll(top, start, len, out);
+            let at = start + self.picker.window().2;
+            draw_scroll(self.canvas, scroll_bar(top, len, Zone::ALL.len(), at), out);
         }
-    }
-
-    fn draw_scroll(&self, y: f32, start: usize, len: usize, out: &mut Vec<Draw>) {
-        let x = self.canvas.w - SCROLL_INSET - SCROLL_W;
-        let h = QUICK_PITCH * len as f32;
-        let all = Zone::ALL.len() as f32;
-        let ink = DIM_INK.map(|c| f32::from(c) / 255.0);
-        out.push(Draw::Rect {
-            x,
-            y,
-            w: SCROLL_W,
-            h,
-            colour: [ink[0], ink[1], ink[2], 0.3],
-        });
-        let lit = MENU_INK.map(|c| f32::from(c) / 255.0);
-        let along = (start + self.picker.window().2) as f32 / (all - 1.0);
-        let thumb_h = h / all * len as f32;
-        out.push(Draw::Rect {
-            x,
-            y: y + (h - thumb_h) * along,
-            w: SCROLL_W,
-            h: thumb_h,
-            colour: [lit[0], lit[1], lit[2], 1.0],
-        });
     }
 }
 

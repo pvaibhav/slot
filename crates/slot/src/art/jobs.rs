@@ -4,7 +4,7 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::Arc;
 
-use slot_store::{Cart, Platform};
+use slot_store::{atomic_write, Cart, Platform};
 
 use super::index::{ArtIndex, Entry, Look};
 use super::make::{self, Kind};
@@ -89,9 +89,9 @@ pub fn load_index(
                 return from_cache(UpdateFail::Bad);
             };
             let _ = std::fs::remove_file(&tag);
-            let saved = make::write_replacing(&json, &body).is_ok();
+            let saved = atomic_write(&json, &body).is_ok();
             if let (true, Some(t)) = (saved, etag) {
-                let _ = make::write_replacing(&tag, t.as_bytes());
+                let _ = atomic_write(&tag, t.as_bytes());
             }
             Ok(index)
         }
@@ -179,18 +179,27 @@ fn label_for(
 }
 
 enum Outcome {
-    Landed(Cart, PathBuf),
+    Landed(ArtEvent),
     Kept,
     Missed(String),
     Lost(UpdateFail),
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Write {
+    New,
+    Replace,
+}
+
+type Fetch<'a> = &'a (dyn Fn(&str) -> Result<Vec<u8>, UpdateFail> + Sync);
+
 fn one_cart(
     root: &Path,
     cart: Cart,
     kind: Kind,
+    write: Write,
     index: &ArtIndex,
-    fetch: &(dyn Fn(&str) -> Result<Vec<u8>, UpdateFail> + Sync),
+    fetch: Fetch,
 ) -> Outcome {
     let path = make::label_path(root, &cart);
     let spent = std::cell::Cell::new(std::time::Duration::ZERO);
@@ -206,7 +215,10 @@ fn one_cart(
         Err(e) => return Outcome::Lost(e),
     };
     let made_in = began.elapsed();
-    let written = made.map(|png| make::write_new(&path, &png));
+    let written = made.map(|png| match write {
+        Write::New => make::write_new(&path, &png),
+        Write::Replace => make::relabel(root, &cart, &png).map(|()| true),
+    });
     eprintln!(
         "slot: art: {} download {} ms, hash and make {} ms, write {} ms",
         cart.stem,
@@ -219,16 +231,23 @@ fn one_cart(
             let mut labeled = cart.clone();
             labeled.label = Some(path.clone());
             let _ = crate::label_cache::label_art(root, &labeled);
-            Outcome::Landed(cart, path)
+            Outcome::Landed(ArtEvent::Landed {
+                stem: cart.stem,
+                platform: cart.platform,
+                path,
+            })
         }
         Some(Ok(false)) => Outcome::Kept,
+        Some(Err(_)) if write == Write::Replace => Outcome::Lost(UpdateFail::Bad),
         Some(Err(_)) | None => Outcome::Missed(cart.stem),
     }
 }
 
 pub fn fetch_one(root: &Path, cart: Cart, index: &ArtIndex, agent: &ureq::Agent) -> bool {
-    let outcome = one_cart(root, cart, Kind::Real, index, &|url| fetch_art(agent, url));
-    matches!(outcome, Outcome::Landed(..))
+    let outcome = one_cart(root, cart, Kind::Real, Write::New, index, &|url| {
+        fetch_art(agent, url)
+    });
+    matches!(outcome, Outcome::Landed(_))
 }
 
 pub fn load_art_index(root: &Path) -> Result<ArtIndex, UpdateFail> {
@@ -239,11 +258,21 @@ pub fn fetch_missing_with(
     root: &Path,
     kind: Kind,
     index: &ArtIndex,
-    fetch: &(dyn Fn(&str) -> Result<Vec<u8>, UpdateFail> + Sync),
+    fetch: Fetch,
     cancelled: &(dyn Fn() -> bool + Sync),
     emit: &mut dyn FnMut(ArtEvent),
 ) {
     let carts = rom::missing_art(root);
+    let one = |cart| one_cart(root, cart, kind, Write::New, index, fetch);
+    fetch_each(carts, &one, cancelled, emit);
+}
+
+fn fetch_each(
+    carts: Vec<Cart>,
+    one: &(dyn Fn(Cart) -> Outcome + Sync),
+    cancelled: &(dyn Fn() -> bool + Sync),
+    emit: &mut dyn FnMut(ArtEvent),
+) {
     emit(ArtEvent::Counted(carts.len()));
     let next = AtomicUsize::new(0);
     let lost = AtomicBool::new(false);
@@ -260,7 +289,7 @@ pub fn fetch_missing_with(
                 let Some(cart) = carts.get(next.fetch_add(1, Ordering::SeqCst)).cloned() else {
                     return;
                 };
-                let outcome = one_cart(root, cart, kind, index, fetch);
+                let outcome = one(cart);
                 if matches!(outcome, Outcome::Lost(_)) {
                     lost.store(true, Ordering::SeqCst);
                 }
@@ -272,13 +301,9 @@ pub fn fetch_missing_with(
         drop(tx);
         for outcome in rx {
             match outcome {
-                Outcome::Landed(cart, path) => {
+                Outcome::Landed(event) => {
                     landed += 1;
-                    emit(ArtEvent::Landed {
-                        stem: cart.stem,
-                        platform: cart.platform,
-                        path,
-                    });
+                    emit(event);
                 }
                 Outcome::Kept => {}
                 Outcome::Missed(stem) => {
@@ -307,12 +332,6 @@ pub fn box_art_paths(root: &Path, cart: &Cart) -> (PathBuf, PathBuf) {
     )
 }
 
-enum BoxOutcome {
-    Landed(Cart),
-    Missed(String),
-    Lost(UpdateFail),
-}
-
 fn wants_box_art(root: &Path, cart: &Cart, index: &ArtIndex) -> bool {
     let (boxed, logo) = box_art_paths(root, cart);
     if !boxed.is_file() {
@@ -327,17 +346,12 @@ fn wants_box_art(root: &Path, cart: &Cart, index: &ArtIndex) -> bool {
         .is_some_and(|e| e.logo.is_some())
 }
 
-fn one_box(
-    root: &Path,
-    cart: Cart,
-    index: &ArtIndex,
-    fetch: &(dyn Fn(&str) -> Result<Vec<u8>, UpdateFail> + Sync),
-) -> BoxOutcome {
+fn one_box(root: &Path, cart: Cart, index: &ArtIndex, fetch: Fetch) -> Outcome {
     let Some(entry) = rom::cached_crc(root, &cart.rom)
         .ok()
         .and_then(|crc| index.get(crc))
     else {
-        return BoxOutcome::Missed(cart.stem);
+        return Outcome::Missed(cart.stem);
     };
     let (boxed, logo) = box_art_paths(root, &cart);
     let mut got_any = false;
@@ -348,26 +362,26 @@ fn one_box(
         let bytes = match image(&mut |url| fetch(url), want) {
             Ok(Some(bytes)) => bytes,
             Ok(None) => continue,
-            Err(e) => return BoxOutcome::Lost(e),
+            Err(e) => return Outcome::Lost(e),
         };
         let Some(png) = make::as_png(&bytes) else {
             continue;
         };
-        if let Some(dir) = path.parent() {
-            let _ = std::fs::create_dir_all(dir);
-        }
-        got_any |= make::write_replacing(&path, &png).is_ok();
+        got_any |= atomic_write(&path, &png).is_ok();
     }
     match got_any {
-        true => BoxOutcome::Landed(cart),
-        false => BoxOutcome::Missed(cart.stem),
+        true => Outcome::Landed(ArtEvent::BoxLanded {
+            stem: cart.stem,
+            platform: cart.platform,
+        }),
+        false => Outcome::Missed(cart.stem),
     }
 }
 
 pub fn fetch_box_art_with(
     root: &Path,
     index: &ArtIndex,
-    fetch: &(dyn Fn(&str) -> Result<Vec<u8>, UpdateFail> + Sync),
+    fetch: Fetch,
     cancelled: &(dyn Fn() -> bool + Sync),
     emit: &mut dyn FnMut(ArtEvent),
 ) {
@@ -376,53 +390,8 @@ pub fn fetch_box_art_with(
         .into_iter()
         .filter(|c| wants_box_art(root, c, index))
         .collect();
-    emit(ArtEvent::Counted(carts.len()));
-    let next = AtomicUsize::new(0);
-    let lost = AtomicBool::new(false);
-    let (tx, rx) = channel::<BoxOutcome>();
-    let (mut landed, mut missed) = (0, Vec::new());
-    let mut failed = None;
-    std::thread::scope(|scope| {
-        for _ in 0..FETCH_THREADS {
-            let (tx, carts, next, lost) = (tx.clone(), &carts, &next, &lost);
-            scope.spawn(move || loop {
-                if cancelled() || lost.load(Ordering::SeqCst) {
-                    return;
-                }
-                let Some(cart) = carts.get(next.fetch_add(1, Ordering::SeqCst)).cloned() else {
-                    return;
-                };
-                let outcome = one_box(root, cart, index, fetch);
-                if matches!(outcome, BoxOutcome::Lost(_)) {
-                    lost.store(true, Ordering::SeqCst);
-                }
-                if tx.send(outcome).is_err() {
-                    return;
-                }
-            });
-        }
-        drop(tx);
-        for outcome in rx {
-            match outcome {
-                BoxOutcome::Landed(cart) => {
-                    landed += 1;
-                    emit(ArtEvent::BoxLanded {
-                        stem: cart.stem,
-                        platform: cart.platform,
-                    });
-                }
-                BoxOutcome::Missed(stem) => {
-                    missed.push(stem.clone());
-                    emit(ArtEvent::Missed { stem });
-                }
-                BoxOutcome::Lost(e) => failed = Some(e),
-            }
-        }
-    });
-    match failed {
-        Some(e) => emit(ArtEvent::Failed(e)),
-        None => emit(ArtEvent::Done { landed, missed }),
-    }
+    let one = |cart| one_box(root, cart, index, fetch);
+    fetch_each(carts, &one, cancelled, emit);
 }
 
 pub fn studio_art_with(
@@ -469,7 +438,7 @@ pub fn studio_art_with(
         };
         if kind == Kind::Logo {
             let wheel = dir.join("wheel.png");
-            let written = make::as_png(&bytes).map(|png| make::write_replacing(&wheel, &png));
+            let written = make::as_png(&bytes).map(|png| atomic_write(&wheel, &png));
             if matches!(written, Some(Ok(()))) {
                 art.wheel = Some(wheel);
             }
@@ -488,7 +457,7 @@ pub fn studio_art_with(
         }
         seen.push(look);
         let out = dir.join(name);
-        if make::write_replacing(&out, &png).is_err() {
+        if atomic_write(&out, &png).is_err() {
             continue;
         }
         match kind {
@@ -588,10 +557,14 @@ pub fn art_jobs(root: PathBuf) -> Box<dyn ArtJobs> {
                             missed: Vec::new(),
                         });
                     } else {
-                        run(&root, kind, &flag, &tx);
+                        run(&root, &flag, &tx, |i, f, c, e| {
+                            fetch_missing_with(&root, kind, i, f, c, e)
+                        });
                     }
                 }
-                Work::Boxes(flag) => run_boxes(&root, &flag, &tx),
+                Work::Boxes(flag) => run(&root, &flag, &tx, |i, f, c, e| {
+                    fetch_box_art_with(&root, i, f, c, e)
+                }),
                 Work::Studio(cart) => {
                     let _ = tx.send(ArtEvent::StudioArt(studio_run(&root, &cart)));
                 }
@@ -627,66 +600,36 @@ pub fn studio_save(root: &Path, cart: &Cart, ground: Option<[u8; 3]>, look: Opti
 }
 
 fn studio_run(root: &Path, cart: &Cart) -> StudioArt {
-    let failed = |e| StudioArt {
-        stem: cart.stem.clone(),
-        failed: Some(e),
-        ..StudioArt::default()
-    };
-    if update::clock_is_wrong(update::now_unix()) {
-        return failed(UpdateFail::Clock);
-    }
     let _ = std::fs::remove_dir_all(root.join(make::STUDIO_CACHE));
-    if let Err(e) = update::wait_online() {
-        return failed(e);
-    }
-    let index = match load_index(root, &mut get_index) {
-        Ok(index) => index,
-        Err(e) => return failed(e),
-    };
-    let agent = update::agent(update::DOWNLOAD_TIMEOUT);
-    studio_art_with(root, cart, &index, &mut |url| fetch_art(&agent, url))
-}
-
-fn run(root: &Path, kind: Kind, cancel: &AtomicBool, tx: &Sender<ArtEvent>) {
-    if update::clock_is_wrong(update::now_unix()) {
-        let _ = tx.send(ArtEvent::Failed(UpdateFail::Clock));
-        return;
-    }
-    if let Err(e) = update::wait_online() {
-        let _ = tx.send(ArtEvent::Failed(e));
-        return;
-    }
-    let agent = update::agent(update::DOWNLOAD_TIMEOUT);
-    match load_index(root, &mut get_index) {
-        Ok(index) => fetch_missing_with(
-            root,
-            kind,
-            &index,
-            &|url| fetch_art(&agent, url),
-            &|| cancel.load(Ordering::SeqCst),
-            &mut |e| {
-                let _ = tx.send(e);
-            },
-        ),
-        Err(e) => {
-            let _ = tx.send(ArtEvent::Failed(e));
+    match ready(root) {
+        Ok((index, agent)) => {
+            studio_art_with(root, cart, &index, &mut |url| fetch_art(&agent, url))
         }
+        Err(e) => StudioArt {
+            stem: cart.stem.clone(),
+            failed: Some(e),
+            ..StudioArt::default()
+        },
     }
 }
 
-fn run_boxes(root: &Path, cancel: &AtomicBool, tx: &Sender<ArtEvent>) {
+fn ready(root: &Path) -> Result<(ArtIndex, ureq::Agent), UpdateFail> {
     if update::clock_is_wrong(update::now_unix()) {
-        let _ = tx.send(ArtEvent::Failed(UpdateFail::Clock));
-        return;
+        return Err(UpdateFail::Clock);
     }
-    if let Err(e) = update::wait_online() {
-        let _ = tx.send(ArtEvent::Failed(e));
-        return;
-    }
-    let agent = update::agent(update::DOWNLOAD_TIMEOUT);
-    match load_index(root, &mut get_index) {
-        Ok(index) => fetch_box_art_with(
-            root,
+    update::wait_online()?;
+    let index = load_index(root, &mut get_index)?;
+    Ok((index, update::agent(update::DOWNLOAD_TIMEOUT)))
+}
+
+fn run(
+    root: &Path,
+    cancel: &AtomicBool,
+    tx: &Sender<ArtEvent>,
+    fill: impl FnOnce(&ArtIndex, Fetch, &(dyn Fn() -> bool + Sync), &mut dyn FnMut(ArtEvent)),
+) {
+    match ready(root) {
+        Ok((index, agent)) => fill(
             &index,
             &|url| fetch_art(&agent, url),
             &|| cancel.load(Ordering::SeqCst),
@@ -706,19 +649,19 @@ pub fn fetch_label(root: &Path, cart: &Cart) -> Result<bool, UpdateFail> {
     }
     let agent = update::agent(update::DOWNLOAD_TIMEOUT);
     let index = load_index(root, &mut get_index)?;
-    let made = label_for(root, cart, Kind::Real, &index, &mut |url| {
-        fetch_art(&agent, url)
-    })?;
-    let Some(png) = made else {
-        return Ok(false);
-    };
-    let path = make::label_path(root, cart);
-    make::write_replacing(&path, &png).map_err(|_| UpdateFail::Bad)?;
-    let mut labeled = cart.clone();
-    labeled.label = Some(path);
-    let _ = std::fs::remove_file(crate::label_cache::cache_path(root, &labeled));
-    let _ = crate::label_cache::label_art(root, &labeled);
-    Ok(true)
+    let outcome = one_cart(
+        root,
+        cart.clone(),
+        Kind::Real,
+        Write::Replace,
+        &index,
+        &|url| fetch_art(&agent, url),
+    );
+    match outcome {
+        Outcome::Landed(_) => Ok(true),
+        Outcome::Lost(e) => Err(e),
+        Outcome::Kept | Outcome::Missed(_) => Ok(false),
+    }
 }
 
 fn fetch_art(agent: &ureq::Agent, url: &str) -> Result<Vec<u8>, UpdateFail> {

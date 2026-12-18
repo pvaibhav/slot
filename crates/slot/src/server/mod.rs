@@ -9,7 +9,7 @@ mod session;
 mod states;
 
 pub use carts::render_once;
-pub use files::{move_path, rename_via_temp};
+pub use files::{move_path, rename_via_temp, space};
 pub use games::sweep_names;
 pub use http::{generate_pin, parse_target, Body, Handler, Reply, Request, Server};
 pub use net::{
@@ -19,10 +19,12 @@ pub use net::{
 pub use paths::{card_name, resolve, Refused};
 pub use session::{ServerNet, ServerPaper, ServerSession, NO_WIFI, SERVER_FAILED};
 
+use std::io;
 use std::net::Ipv4Addr;
 use std::path::{Path, PathBuf};
 
 use qrcode::{EcLevel, QrCode, Version};
+use serde_json::json;
 
 pub const PORTS: [u16; 2] = [80, 2003];
 
@@ -37,6 +39,22 @@ pub fn route(root: &Path, req: Request) -> Reply {
         Some(name) if files::folder(name).is_some() => files::resource(root, req),
         _ => Reply::error(404, "not found"),
     }
+}
+
+fn refused(r: Refused) -> Reply {
+    Reply::error(r.status, &r.message)
+}
+
+fn ok() -> Reply {
+    Reply::json(json!({ "ok": true }))
+}
+
+fn take_body(req: &mut Request) -> Body {
+    std::mem::replace(&mut req.body, Body::from_bytes(Vec::new()))
+}
+
+fn drain(req: &mut Request) {
+    let _ = io::copy(&mut req.body, &mut io::sink());
 }
 
 fn web_file(root: &Path, segments: &[String]) -> Option<PathBuf> {

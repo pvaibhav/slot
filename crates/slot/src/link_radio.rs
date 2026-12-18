@@ -100,8 +100,7 @@ fn link_command(root: &Path, verb: &str) -> Command {
 
 #[cfg(feature = "device")]
 fn link(verb: &str) -> Command {
-    let root = std::env::var_os("SLOT_ROOT").unwrap_or_else(|| "/mnt/sdcard".into());
-    link_command(Path::new(&root), verb)
+    link_command(&crate::root::card_root(), verb)
 }
 
 #[cfg(feature = "device")]

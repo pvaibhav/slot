@@ -286,11 +286,7 @@ pub fn toast_face(toast: Toast) -> CartFace {
 
 pub fn toast_face_text(toast: Toast, said: &str) -> CartFace {
     let Some(font) = text::label_font() else {
-        return CartFace {
-            rgba: Vec::new(),
-            w: 0,
-            h: 0,
-        };
+        return CartFace::default();
     };
     let s = setting(toast);
     let icon = toast.icon().and_then(|i| icon_coverage(i, TOAST_ICON_PX));
@@ -322,11 +318,7 @@ fn beside(
     w: u32,
     h: u32,
 ) -> (Vec<u8>, std::ops::Range<u32>) {
-    let set = layout
-        .lines
-        .iter()
-        .map(|l| text::line_width(font, l, layout.px, layout.tracking))
-        .fold(0.0, f32::max);
+    let set = layout.width(font);
     let tw = (set.ceil() as u32 + 2).min(w.saturating_sub(iw + ICON_GAP));
     let words = text::coverage(tw, h, layout);
     let left = w.saturating_sub(iw + ICON_GAP + tw) / 2;

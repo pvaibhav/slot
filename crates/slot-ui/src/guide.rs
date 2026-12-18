@@ -530,20 +530,13 @@ pub(crate) fn help_rows_face(rows: Vec<(UndoFace, &str)>) -> UndoFace {
             art_w - art.w,
             top + (row_h - art.h) / 2,
         );
-        let lx = art_w + HELP_LABEL_GAP - MENU_PAD;
-        let cut = label.w.min(w - lx);
-        let mut trimmed = Vec::with_capacity((cut * label.h * 4) as usize);
-        for y in 0..label.h {
-            let from = (y * label.w * 4) as usize;
-            trimmed.extend_from_slice(&label.rgba[from..from + (cut * 4) as usize]);
-        }
         blit(
             &mut rgba,
             w,
-            &trimmed,
-            cut,
+            &label.rgba,
+            label.w,
             label.h,
-            lx,
+            art_w + HELP_LABEL_GAP - MENU_PAD,
             top + (row_h - label.h) / 2,
         );
     }

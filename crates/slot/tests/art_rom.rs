@@ -101,3 +101,46 @@ fn the_cache_keeps_other_roms() {
     let text = std::fs::read_to_string(d.path().join("Cache/art/crc.txt")).unwrap();
     assert_eq!(text.lines().count(), 2, "{text}");
 }
+
+#[test]
+fn a_new_rom_is_added_after_the_lines_already_cached() {
+    let d = tempfile::tempdir().unwrap();
+    let p = rom_at(d.path(), b"first bytes!");
+    let meta = std::fs::metadata(&p).unwrap();
+    let secs = mtime(&p)
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_secs();
+    let old = "Games/GB/Old.gb\t4\t1\t0000abcd\n";
+    std::fs::create_dir_all(d.path().join("Cache/art")).unwrap();
+    std::fs::write(d.path().join("Cache/art/crc.txt"), old).unwrap();
+    cached_crc(d.path(), &p).unwrap();
+    let text = std::fs::read_to_string(d.path().join("Cache/art/crc.txt")).unwrap();
+    let crc = crc32fast::hash(b"first bytes!");
+    assert_eq!(
+        text,
+        format!(
+            "{old}Games/NDS/Kart.nds\t{}\t{secs}\t{crc:08x}\n",
+            meta.len()
+        )
+    );
+}
+
+#[test]
+fn the_last_line_for_a_rom_wins() {
+    let d = tempfile::tempdir().unwrap();
+    let p = rom_at(d.path(), b"first bytes!");
+    let secs = mtime(&p)
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_secs();
+    std::fs::create_dir_all(d.path().join("Cache/art")).unwrap();
+    std::fs::write(
+        d.path().join("Cache/art/crc.txt"),
+        format!(
+            "Games/NDS/Kart.nds\t12\t{secs}\t00000001\nGames/NDS/Kart.nds\t12\t{secs}\t00000002\n"
+        ),
+    )
+    .unwrap();
+    assert_eq!(cached_crc(d.path(), &p).unwrap(), 2);
+}

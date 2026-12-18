@@ -5,7 +5,8 @@ use crate::surface::GfxError;
 pub const DS_SCREEN_W: u32 = 256;
 pub const DS_SCREEN_H: u32 = 192;
 
-const DS_FRAG: &str = r#"
+const DS_FRAG: &str = concat!(
+    r#"
 #ifdef GL_FRAGMENT_PRECISION_HIGH
 precision highp float;
 #else
@@ -14,18 +15,16 @@ precision mediump float;
 uniform sampler2D u_tex;
 uniform float u_half;
 uniform float u_bright;
-uniform vec3 u_gain;
-uniform float u_saturation;
-uniform float u_contrast;
 varying vec2 v_uv;
+"#,
+    crate::shaders::grade_glsl!(),
+    r#"
 void main() {
     vec2 uv = vec2(v_uv.x, (u_half + v_uv.y) * 0.5);
-    vec3 c = clamp(texture2D(u_tex, uv).rgb * u_bright, 0.0, 1.0);
-    c = mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, 1.0 + u_saturation);
-    c = (c - 0.5) * (1.0 + u_contrast) + 0.5;
-    FRAG_COLOR = vec4(clamp(c, 0.0, 1.0) * u_gain, 1.0);
+    FRAG_COLOR = grade(clamp(texture2D(u_tex, uv).rgb * u_bright, 0.0, 1.0));
 }
-"#;
+"#
+);
 
 const FPS_FRAG: &str = r#"
 #ifdef GL_FRAGMENT_PRECISION_HIGH

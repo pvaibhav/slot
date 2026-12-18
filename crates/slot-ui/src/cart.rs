@@ -9,12 +9,7 @@ use crate::shell::{shell_for, Finish, Shell};
 use crate::silhouette::{cart_mask, gb_cart_mask, GbShell};
 use crate::text;
 
-pub const CART_W: u32 = 360;
-pub const CART_H: u32 = (CART_W * SEATED_H + SEATED_W / 2) / SEATED_W;
-
-pub const GB_CART_W: u32 = 312;
-
-pub const GB_CART_H: u32 = (GB_CART_W * GB_SEATED_H + SEATED_W / 2) / SEATED_W;
+pub use crate::bitmaps::{GBA_CART_H as CART_H, GBA_CART_W as CART_W, GB_CART_H, GB_CART_W};
 
 /// The GBA cart's label box, as drawn in `assets/gba_neutral.png`: x 48..312, y 50..186
 /// of 360x212.
@@ -51,6 +46,7 @@ const PAD: u32 = 10;
 const MAX_LINES: usize = 3;
 const MIN_PX: f32 = 10.0;
 
+#[derive(Default)]
 pub struct CartFace {
     pub rgba: Vec<u8>,
     pub w: u32,
@@ -309,15 +305,13 @@ pub fn cart_backing(shell: Option<GbShell>) -> CartFace {
 
 pub fn gb_backing(board: &[u8], shell: GbShell) -> CartFace {
     let s = spec(Shape::Gb(shell));
-    let mut rgba = board.to_vec();
-    for (px, cover) in rgba.chunks_exact_mut(4).zip(s.mask) {
-        px[3] = ((px[3] as u32 * *cover as u32 + 127) / 255) as u8;
-    }
-    CartFace {
-        rgba,
+    let mut face = CartFace {
+        rgba: board.to_vec(),
         w: s.w,
         h: s.h,
-    }
+    };
+    clip_to_silhouette(&s, &mut face);
+    face
 }
 
 pub fn label_size(cart: &Cart) -> (u32, u32) {
@@ -430,12 +424,11 @@ fn clip_to_silhouette(s: &Spec, face: &mut CartFace) {
 }
 
 pub fn label_colour(title: &str) -> [u8; 3] {
-    let mut h: u64 = 0xcbf2_9ce4_8422_2325;
-    for b in title.as_bytes() {
-        h ^= *b as u64;
-        h = h.wrapping_mul(0x0000_0100_0000_01b3);
-    }
-    hsv_to_rgb((h % 360) as f32, 0.52, 0.74)
+    hsv_to_rgb(label_hue(title) as f32, 0.52, 0.74)
+}
+
+pub(crate) fn label_hue(title: &str) -> u16 {
+    (crate::hand::fnv(title) % 360) as u16
 }
 
 pub fn label_text(cart: &Cart) -> String {

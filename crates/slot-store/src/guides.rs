@@ -29,12 +29,15 @@ pub fn read_guide(path: &Path) -> std::io::Result<Vec<String>> {
 }
 
 pub fn decode_guide(bytes: &[u8]) -> Vec<String> {
+    decode_text(bytes).lines().map(expand).collect()
+}
+
+pub(crate) fn decode_text(bytes: &[u8]) -> String {
     let bytes = bytes.strip_prefix(b"\xEF\xBB\xBF").unwrap_or(bytes);
-    let text = match std::str::from_utf8(bytes) {
+    match std::str::from_utf8(bytes) {
         Ok(s) => s.to_string(),
         Err(_) => bytes.iter().map(|&b| b as char).collect(),
-    };
-    text.lines().map(expand).collect()
+    }
 }
 
 fn expand(line: &str) -> String {

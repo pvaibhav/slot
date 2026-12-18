@@ -107,11 +107,8 @@ fn the_cart_lands_exactly_on_its_shelf_spot() {
 #[test]
 fn a_box_face_is_the_same_each_build() {
     let art = unwrap_art().unwrap();
-    let a = box_face(&art, Platform::Gba, "Emerald");
-    assert_eq!(a, box_face(&art, Platform::Gba, "Emerald"));
+    let a = box_face(&art, Platform::Gba);
+    assert_eq!(a, box_face(&art, Platform::Gba));
     let (w, h) = box_size(Platform::Gb);
-    assert_eq!(
-        box_face(&art, Platform::Gb, "Tetris").len(),
-        (w * h * 4) as usize
-    );
+    assert_eq!(box_face(&art, Platform::Gb).len(), (w * h * 4) as usize);
 }

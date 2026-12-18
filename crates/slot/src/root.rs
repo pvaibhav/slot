@@ -35,6 +35,12 @@ pub const DIRS: &[&str] = &[
     "Wallpapers",
 ];
 
+pub fn card_root() -> PathBuf {
+    std::env::var_os("SLOT_ROOT")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| PathBuf::from("/mnt/sdcard"))
+}
+
 pub fn ensure(root: &Path) {
     for sub in DIRS {
         let _ = std::fs::create_dir_all(root.join(sub));

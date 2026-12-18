@@ -34,7 +34,6 @@ impl StateRing {
     }
 
     pub fn push(&self, state: &[u8], thumb_png: &[u8], stamp: &str) -> std::io::Result<()> {
-        std::fs::create_dir_all(&self.dir)?;
         atomic_write(&self.path(stamp, THUMB_EXT), thumb_png)?;
         atomic_write(&self.path(stamp, STATE_EXT), state)?;
         self.evict()
@@ -82,7 +81,6 @@ impl StateRing {
     }
 
     pub fn write_resume(&self, state: &[u8]) -> std::io::Result<()> {
-        std::fs::create_dir_all(&self.dir)?;
         atomic_write(&self.path(RESUME, STATE_EXT), state)
     }
 

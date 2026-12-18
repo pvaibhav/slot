@@ -7,6 +7,7 @@ use std::time::Duration;
 
 use image_webp::{ColorType, WebPEncoder};
 use slot_store::{Cart, Platform};
+use slot_ui::hand::fnv;
 use slot_ui::{cart_backing, cart_face_with, cart_interior, gb_shell_of, shows_interior, CartFace};
 
 use super::games::{modified_ms, IMMUTABLE};
@@ -34,14 +35,8 @@ impl Drop for Turn<'_> {
     }
 }
 
-fn fnv(bytes: &[u8]) -> u64 {
-    bytes.iter().fold(0xcbf2_9ce4_8422_2325, |h, b| {
-        (h ^ u64::from(*b)).wrapping_mul(0x0000_0100_0000_01b3)
-    })
-}
-
 fn stem_prefix(stem: &str) -> String {
-    format!("{:016x}-", fnv(stem.as_bytes()))
+    format!("{:016x}-", fnv(stem))
 }
 
 pub(super) fn key(cart: &Cart) -> String {
@@ -50,7 +45,7 @@ pub(super) fn key(cart: &Cart) -> String {
         .shell
         .map_or_else(|| "auto".to_string(), |c| c.to_value());
     let state = format!("{RENDER_VERSION}\0{}\0{mtime}\0{shell}", cart.stem);
-    format!("{}{:016x}", stem_prefix(&cart.stem), fnv(state.as_bytes()))
+    format!("{}{:016x}", stem_prefix(&cart.stem), fnv(&state))
 }
 
 fn folder(root: &Path, platform: Platform) -> PathBuf {

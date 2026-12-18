@@ -66,7 +66,6 @@ uniform vec4 u_uv;
 uniform float u_bright;
 uniform float u_mode;
 uniform float u_paper_size;
-uniform vec2 u_origin;
 uniform vec4 u_rect;
 uniform vec2 u_fbo;
 uniform vec4 u_pic;
@@ -140,7 +139,7 @@ void main() {
         float luma = dot(c, luma_coeff);
         w = w * luma;
         c = mix(c, vec3(1.0), w);
-        vec3 bg = vec3(texture2D(u_paper, (floor(gl_FragCoord.xy - u_origin) + 0.5) / u_paper_size).r) * c;
+        vec3 bg = vec3(texture2D(u_paper, (floor(gl_FragCoord.xy) + 0.5) / u_paper_size).r) * c;
         c = mix(c, bg, dot(c, luma_coeff));
     } else if (u_mode > 2.5) {
         float bloom = mix(1.05, 0.95, dot(c, vec3(0.30, 0.59, 0.11)));
@@ -188,7 +187,7 @@ void main() {
 }
 "#;
 
-pub const PAPER_FRAG: &str = r#"
+pub const PAPER_FRAG_HEAD: &str = r#"
 #ifdef GL_FRAGMENT_PRECISION_HIGH
 precision highp float;
 #else
@@ -198,12 +197,11 @@ uniform sampler2D u_tex;
 uniform vec2 pv;
 uniform float sc, lift, tear, fold, mode, bow;
 varying vec2 P;
-const vec2 SZ = vec2(226.0, 425.0);
-const vec2 D = vec2(-0.62, -0.78);
+"#;
+
+pub const PAPER_FRAG: &str = r#"
 const float CUTY = 407.0;
 const float TH = 0.42;
-const float SQ = 1.5;
-const float R = 24.0;
 const float PI = 3.14159265;
 vec2 local(vec2 s) {
     return (s - pv) / sc + SZ;
@@ -316,20 +314,35 @@ void main() {
 }
 "#;
 
-pub const BLIT_FRAG: &str = r#"
-precision mediump float;
-uniform sampler2D u_tex;
+macro_rules! grade_glsl {
+    () => {
+        r#"
 uniform vec3 u_gain;
 uniform float u_saturation;
 uniform float u_contrast;
-varying vec2 v_uv;
-void main() {
-    vec3 c = texture2D(u_tex, v_uv).rgb;
+vec4 grade(vec3 c) {
     c = mix(vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), c, 1.0 + u_saturation);
     c = (c - 0.5) * (1.0 + u_contrast) + 0.5;
-    FRAG_COLOR = vec4(clamp(c, 0.0, 1.0) * u_gain, 1.0);
+    return vec4(clamp(c, 0.0, 1.0) * u_gain, 1.0);
 }
-"#;
+"#
+    };
+}
+pub(crate) use grade_glsl;
+
+pub const BLIT_FRAG: &str = concat!(
+    r#"
+precision mediump float;
+uniform sampler2D u_tex;
+varying vec2 v_uv;
+"#,
+    grade_glsl!(),
+    r#"
+void main() {
+    FRAG_COLOR = grade(texture2D(u_tex, v_uv).rgb);
+}
+"#
+);
 
 pub const GHOST_FRAG: &str = r#"
 precision mediump float;

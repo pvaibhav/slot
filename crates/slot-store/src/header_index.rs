@@ -133,11 +133,7 @@ pub fn save(root: &Path) -> std::io::Result<()> {
         out.push_str(&line);
         out.push('\n');
     }
-    let path = root.join(FILE);
-    if let Some(dir) = path.parent() {
-        let _ = std::fs::create_dir_all(dir);
-    }
-    let result = crate::atomic_write(&path, out.as_bytes());
+    let result = crate::atomic_write(&root.join(FILE), out.as_bytes());
     if result.is_err() {
         DIRTY.store(true, Ordering::Release);
     }

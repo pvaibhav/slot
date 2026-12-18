@@ -56,7 +56,7 @@ fn up_from_the_second_row_reaches_the_first() {
 #[test]
 fn headings_keep_one_size_whatever_their_length() {
     let tall = |label: &str| {
-        let face = slot_ui::heading_face(label);
+        let face = slot_ui::menu_face(label);
         (0..face.h as usize)
             .filter(|y| {
                 (0..face.w as usize).any(|x| face.rgba[(y * face.w as usize + x) * 4 + 3] > 128)

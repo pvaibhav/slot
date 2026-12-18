@@ -2,10 +2,10 @@ use slot_gfx::{Canvas, Draw, TexId, OUT_H, OUT_W};
 use slot_store::{Cart, Platform};
 
 use crate::board::{board_in, Placed};
-use crate::cart::{cart_box, label_colour, label_rect, label_text, shelf_shape, CART_H, CART_W};
+use crate::cart::{cart_box, label_rect, shelf_shape, CART_H, CART_W};
 use crate::hud::Millis;
 use crate::silhouette::GbShell;
-use crate::slot_chrome::{draw_empty_slot, MOUTH_H};
+use crate::slot_chrome::{colour_rect, draw_empty_slot, MOUTH_H};
 
 const SIDE_SCALE: f32 = 0.78;
 const HIDDEN_BELOW: f32 = 0.25;
@@ -294,12 +294,16 @@ impl Shelf {
         if !self.clear(i) || self.face(i).is_none() {
             return [None, None];
         }
-        let board = match self.shell(i) {
+        let board = self.backing_of(i);
+        [self.interiors.get(i).copied().flatten(), board]
+    }
+
+    fn backing_of(&self, i: usize) -> Option<TexId> {
+        match self.shell(i) {
             None => self.backing,
             Some(GbShell::Notched) => self.gb_backing,
             Some(GbShell::Rounded) => self.gbc_backing,
-        };
-        [self.interiors.get(i).copied().flatten(), board]
+        }
     }
 
     pub fn find(&self, stem: &str) -> Option<(&Cart, Option<TexId>)> {
@@ -524,11 +528,7 @@ impl Shelf {
     fn layers(&self, i: usize, rect: [f32; 4], alpha: f32, out: &mut Vec<Draw>) {
         let [x, y, w, h] = rect;
         if self.clear(i) && self.face(i).is_some() {
-            let board = match self.shell(i) {
-                None => self.backing,
-                Some(GbShell::Notched) => self.gb_backing,
-                Some(GbShell::Rounded) => self.gbc_backing,
-            };
+            let board = self.backing_of(i);
             let gba = self.shell(i).is_none();
             // A GBA cart's board and back shell fill the cart's box, exactly where the
             // picker lifts them from; a Game Boy pak's backing fills its box.
@@ -573,21 +573,7 @@ impl Shelf {
                 tex,
                 alpha,
             },
-            None => {
-                let c = label_colour(&label_text(&self.carts[i]));
-                Draw::Rect {
-                    x,
-                    y,
-                    w,
-                    h,
-                    colour: [
-                        c[0] as f32 / 255.0,
-                        c[1] as f32 / 255.0,
-                        c[2] as f32 / 255.0,
-                        alpha,
-                    ],
-                }
-            }
+            None => colour_rect(&self.carts[i], [x, y, w, h], alpha),
         });
     }
 

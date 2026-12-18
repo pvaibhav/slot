@@ -7,7 +7,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use libloading::Library;
 
-use crate::core::{AvInfo, ButtonMask, CoreError, RetroCore, GBA_H, GBA_W};
+use crate::core::{c_path, AvInfo, ButtonMask, CoreError, RetroCore, GBA_H, GBA_W};
 use crate::ffi::*;
 use crate::link::Link;
 use crate::rumble::Rumble;
@@ -252,7 +252,6 @@ unsafe fn begin_link(client_id: u16) {
 
     let peer = 1u16.wrapping_sub(client_id);
     let connected = with_host(|h| {
-        h.net.set_active(true);
         h.net_peer = Some(peer);
         h.netpacket.as_ref().and_then(|cb| cb.connected)
     })
@@ -280,25 +279,18 @@ unsafe fn halt_link() {
 }
 
 unsafe fn drain_link() {
-    let Some((receive, poll, net, client_id)) = with_host(|h| {
-        let cb = h.netpacket.as_ref()?;
-        let client_id = h.net_peer?;
-        Some((cb.receive, cb.poll, h.net.clone(), client_id))
+    netpacket_poll_receive();
+    let Some(poll) = with_host(|h| {
+        h.net_peer?;
+        if !h.net.is_active() {
+            return None;
+        }
+        h.netpacket.as_ref()?.poll
     })
     .flatten() else {
         return;
     };
-    if !net.is_active() {
-        return;
-    }
-    if let Some(receive) = receive {
-        while let Some(packet) = net.take_inbound() {
-            receive(packet.as_ptr() as *const c_void, packet.len(), client_id);
-        }
-    }
-    if let Some(poll) = poll {
-        poll();
-    }
+    poll();
 }
 
 unsafe fn report_audio_status(skip: bool) {
@@ -394,11 +386,6 @@ pub struct LibretroCore {
     _lib: Library,
 }
 
-fn cdir(path: &Path) -> Result<CString, CoreError> {
-    CString::new(path.to_string_lossy().as_bytes())
-        .map_err(|_| CoreError::Load(format!("{} contains a nul", path.display())))
-}
-
 impl LibretroCore {
     pub fn open(dylib: &Path) -> Result<Self, CoreError> {
         let dir = dylib.parent().unwrap_or(Path::new(".")).to_path_buf();
@@ -488,8 +475,8 @@ impl LibretroCore {
             format: PixelFormat::Xrgb8888,
             audio: Vec::new(),
             inputs: [0; 2],
-            system_dir: cdir(system_dir)?,
-            save_dir: cdir(save_dir)?,
+            system_dir: c_path(system_dir)?,
+            save_dir: c_path(save_dir)?,
             rumble: Rumble::default(),
             asked_for_rumble: false,
             netpacket: None,
@@ -585,10 +572,7 @@ impl RetroCore for LibretroCore {
         self.unload();
         self.state_size = None;
         self.rom = std::fs::read(rom)?;
-        self.rom_path = Some(
-            CString::new(rom.as_os_str().as_encoded_bytes())
-                .map_err(|_| CoreError::Load("rom path contains a nul".into()))?,
-        );
+        self.rom_path = Some(c_path(rom)?);
         let info = GameInfo {
             path: self.rom_path.as_ref().map_or(ptr::null(), |p| p.as_ptr()),
             data: self.rom.as_ptr() as *const c_void,
@@ -1373,6 +1357,7 @@ mod tests {
             let _active = Active::bind(&mut host);
             unsafe { begin_link(0) };
         }
+        host.net.set_active(true);
         reset_test_netpacket_recorders();
         host.net.push_inbound(b"from the peer".to_vec());
         {
@@ -1446,28 +1431,19 @@ mod tests {
         }
 
         TEST_START_CLIENT.with(|c| assert_eq!(c.get(), Some(0)));
-        assert!(host.net.is_active());
     }
 
     #[test]
-    fn begin_link_hands_the_core_its_client_id_and_marks_the_session_active() {
+    fn begin_link_hands_the_core_its_client_id() {
         reset_test_netpacket_recorders();
         let mut host = host_with(HashMap::new(), false);
         host.netpacket = Some(test_netpacket_callback());
-        assert!(
-            !host.net.is_active(),
-            "a fresh link is not backing a session"
-        );
         {
             let _active = Active::bind(&mut host);
             unsafe { begin_link(1) };
         }
 
         TEST_START_CLIENT.with(|c| assert_eq!(c.get(), Some(1), "client id was not forwarded"));
-        assert!(
-            host.net.is_active(),
-            "starting a session must mark the link active"
-        );
     }
 
     #[test]
@@ -1480,7 +1456,6 @@ mod tests {
         }
 
         TEST_START_CLIENT.with(|c| assert_eq!(c.get(), None, "nothing to start, nothing called"));
-        assert!(!host.net.is_active());
     }
 
     #[test]
@@ -1516,10 +1491,7 @@ mod tests {
             unsafe { begin_link(0) };
         }
 
-        assert!(
-            host.net.is_active(),
-            "a missing connected callback must not stop the session from starting"
-        );
+        assert_eq!(host.net_peer, Some(1));
     }
 
     #[test]

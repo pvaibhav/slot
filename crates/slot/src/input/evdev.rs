@@ -20,6 +20,20 @@ pub const ABS_Y: u16 = 0x01;
 pub const STICK_DEADZONE: i32 = 2048;
 pub const DSOS_STICK_DEADZONE: i32 = 900;
 
+pub fn event_nodes(dev: &Path) -> Option<Vec<PathBuf>> {
+    let mut nodes: Vec<PathBuf> = std::fs::read_dir(dev)
+        .ok()?
+        .filter_map(|e| e.ok())
+        .map(|e| e.path())
+        .filter(|p| {
+            p.file_name()
+                .is_some_and(|n| n.to_string_lossy().starts_with("event"))
+        })
+        .collect();
+    nodes.sort();
+    Some(nodes)
+}
+
 #[derive(Copy, Clone, PartialEq, Eq, Debug, Default)]
 pub enum Keymap {
     #[default]
@@ -29,18 +43,22 @@ pub enum Keymap {
 
 impl Keymap {
     pub fn from_is_dsos(flag: Option<&str>) -> Keymap {
-        match flag {
-            Some("1") => Keymap::DsOs,
-            _ => Keymap::BaseOs,
-        }
+        Keymap::when(crate::baseos::is_dsos_flag(flag))
     }
 
     pub fn of_system() -> Keymap {
-        Keymap::from_is_dsos(crate::baseos::var(IS_DSOS).as_deref())
+        Keymap::when(crate::baseos::is_dsos())
     }
 
     pub fn of_release(env: Option<String>, release: &Path) -> Keymap {
-        Keymap::from_is_dsos(crate::baseos::var_in(IS_DSOS, env, release).as_deref())
+        Keymap::when(crate::baseos::is_dsos_in(env, release))
+    }
+
+    fn when(dsos: bool) -> Keymap {
+        match dsos {
+            true => Keymap::DsOs,
+            false => Keymap::BaseOs,
+        }
     }
 
     pub fn btn(self, code: u16) -> Option<Btn> {
@@ -64,18 +82,7 @@ impl Keymap {
     }
 
     pub fn pick_devices(self, dev: &Path, sys: &Path) -> Vec<PathBuf> {
-        let Ok(entries) = std::fs::read_dir(dev) else {
-            return Vec::new();
-        };
-        let mut nodes: Vec<PathBuf> = entries
-            .filter_map(|e| e.ok())
-            .map(|e| e.path())
-            .filter(|p| {
-                p.file_name()
-                    .is_some_and(|n| n.to_string_lossy().starts_with("event"))
-            })
-            .collect();
-        nodes.sort();
+        let mut nodes = event_nodes(dev).unwrap_or_default();
         nodes.retain(|node| {
             let Some(name) = node.file_name() else {
                 return false;
@@ -114,8 +121,6 @@ impl Keymap {
         }
     }
 }
-
-const IS_DSOS: &str = "IS_DSOS";
 
 const LEFT_STICK_TARGETS: [&str; 1] = ["rg34xxsp"];
 

@@ -104,6 +104,14 @@ impl Contexts {
     pub fn meets(self, other: Contexts) -> bool {
         self.0 & other.0 != 0
     }
+
+    pub fn for_shortcut(action: Action, modified: bool) -> Contexts {
+        match (anywhere(action), modified) {
+            (false, _) => Contexts::GAME,
+            (true, false) => Contexts::GAME.with(Contexts::SHELF),
+            (true, true) => Contexts::ALL,
+        }
+    }
 }
 
 #[derive(Copy, Clone, PartialEq, Eq, Debug)]
@@ -176,7 +184,7 @@ pub struct Gestures {
     held_tap: Option<(Btn, Action, Millis, bool)>,
 }
 
-pub fn anywhere(action: Action) -> bool {
+fn anywhere(action: Action) -> bool {
     matches!(
         action,
         Action::BrightnessUp | Action::BrightnessDown | Action::BlueLightUp | Action::BlueLightDown
@@ -208,11 +216,7 @@ impl Gestures {
             .map(|(chord, action)| Entry {
                 chord,
                 action,
-                contexts: match (chord.modifier, anywhere(action)) {
-                    (Some(Mod::Select | Mod::Menu), _) => Contexts::ALL,
-                    (Some(Mod::Button(_)), true) => Contexts::ALL,
-                    _ => Contexts::GAME,
-                },
+                contexts: Contexts::for_shortcut(action, chord.modifier.is_some()),
             })
             .collect();
     }

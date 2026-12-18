@@ -402,7 +402,7 @@ fn the_longest_name_fits_the_column() {
                     _ => None,
                 })
                 .unwrap();
-            let face = slot_ui::heading_face("Label Printer");
+            let face = slot_ui::menu_face("Label Printer");
             assert!(
                 face.w as f32 * scale <= band - 8.0,
                 "{w} {platform:?}: {} in {band}",

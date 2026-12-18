@@ -1,6 +1,6 @@
 use slot_ui::{
-    draw_slot_title, slot_name_y, title_line_face, word_face, Canvas, Draw, Printed, TexId, HINT_H,
-    TITLE_LINE_H,
+    draw_slot_title, menu_face, slot_name_y, title_line_face, word_face, Canvas, Draw, Printed,
+    TexId, HINT_H, TITLE_LINE_H,
 };
 
 fn ink_rows(face: &slot_ui::UndoFace) -> usize {
@@ -41,4 +41,20 @@ fn the_title_sits_on_the_rack_names_baseline_and_grows_upward() {
     assert_eq!(*h, TITLE_LINE_H as f32);
     assert_eq!(y + h, slot_name_y(slot_ui::Canvas::FRAMED) + HINT_H as f32);
     assert_eq!(x + w / 2.0, 320.0);
+}
+
+#[test]
+fn a_long_prompt_is_set_as_large_as_a_short_one() {
+    let short = menu_face("Restart");
+    for label in [
+        "Set the clock",
+        "Repair the SD card?",
+        "Delete this save state?",
+    ] {
+        assert_eq!(
+            ink_rows(&menu_face(label)),
+            ink_rows(&short),
+            "{label} is set smaller than Restart"
+        );
+    }
 }

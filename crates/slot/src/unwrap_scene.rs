@@ -87,13 +87,6 @@ fn out_back(x: f32) -> f32 {
     1.0 + (OVERSHOOT + 1.0) * (x - 1.0).powi(3) + OVERSHOOT * (x - 1.0).powi(2)
 }
 
-fn in_out(x: f32) -> f32 {
-    match x < 0.5 {
-        true => 2.0 * x * x,
-        false => 1.0 - (-2.0 * x + 2.0).powi(2) / 2.0,
-    }
-}
-
 fn shake_at(t: Millis) -> f32 {
     if t >= SHAKE_END {
         return 0.0;
@@ -115,7 +108,7 @@ fn cart_at(t: Millis) -> Option<(f32, f32)> {
         return None;
     }
     let up = out_back(seg(t, RISE_AT, RISE_END));
-    let settle = in_out(seg(t, SETTLE_AT, SETTLE_END));
+    let settle = crate::editing::ease_in_out_quad(seg(t, SETTLE_AT, SETTLE_END));
     Some((
         mix(CART_SMALL, 1.0, settle),
         mix(CART_IN, CART_UP, up) * (1.0 - settle),
@@ -405,7 +398,7 @@ impl Sheet {
     }
 }
 
-pub fn box_face(art: &UnwrapArt, platform: Platform, _stem: &str) -> Vec<u8> {
+pub fn box_face(art: &UnwrapArt, platform: Platform) -> Vec<u8> {
     let (w, h) = box_size(platform);
     let k = box_scale(platform);
     let mut sheet = Sheet {
@@ -440,21 +433,19 @@ impl UnwrapTextures {
     }
 }
 
-type GiftKey = (Platform, String);
-
 enum Built {
     Art(Arc<UnwrapArt>),
-    Face(GiftKey, Vec<u8>),
+    Face(Platform, Vec<u8>),
 }
 
 struct GiftWorker {
-    jobs: Sender<GiftKey>,
+    jobs: Sender<Platform>,
     built: Receiver<Built>,
 }
 
 impl GiftWorker {
     fn spawn() -> GiftWorker {
-        let (jobs, inbox) = mpsc::channel::<GiftKey>();
+        let (jobs, inbox) = mpsc::channel::<Platform>();
         let (outbox, built) = mpsc::channel();
         let spawned = thread::Builder::new()
             .name("slot-gift-art".into())
@@ -464,9 +455,9 @@ impl GiftWorker {
                     return;
                 };
                 let _ = outbox.send(Built::Art(art.clone()));
-                for key in inbox {
-                    let face = box_face(&art, key.0, &key.1);
-                    let _ = outbox.send(Built::Face(key, face));
+                for platform in inbox {
+                    let face = box_face(&art, platform);
+                    let _ = outbox.send(Built::Face(platform, face));
                 }
             });
         if let Err(e) = spawned {
@@ -479,8 +470,8 @@ impl GiftWorker {
 #[derive(Default)]
 pub struct GiftBoxes {
     worker: Option<GiftWorker>,
-    faces: Vec<(GiftKey, TexId)>,
-    asked: Vec<GiftKey>,
+    faces: Vec<(Platform, TexId)>,
+    asked: Vec<Platform>,
     free: Vec<TexId>,
 }
 
@@ -488,8 +479,8 @@ impl GiftBoxes {
     fn place(&mut self, app: &mut App, c: &mut Compositor, built: Built) {
         match built {
             Built::Art(art) => app.set_unwrap_tex(UnwrapTextures::upload(c, &art)),
-            Built::Face(key, rgba) => {
-                let (w, h) = box_size(key.0);
+            Built::Face(platform, rgba) => {
+                let (w, h) = box_size(platform);
                 let tex = match self.free.pop() {
                     Some(tex) => {
                         c.update_texture(tex, w, h, &rgba);
@@ -497,16 +488,16 @@ impl GiftBoxes {
                     }
                     None => c.create_texture(w, h, &rgba),
                 };
-                self.asked.retain(|k| *k != key);
-                self.faces.push((key, tex));
+                self.asked.retain(|p| *p != platform);
+                self.faces.push((platform, tex));
             }
         }
     }
 
     fn shed(&mut self, app: &App) {
         let free = &mut self.free;
-        self.faces.retain(|((platform, stem), tex)| {
-            let held = app.gift_held(*platform, stem);
+        self.faces.retain(|(platform, tex)| {
+            let held = app.gifts_on(*platform);
             if !held {
                 free.push(*tex);
             }
@@ -524,15 +515,15 @@ impl GiftBoxes {
             self.place(app, c, b);
         }
         self.shed(app);
-        for (i, key) in app.gift_wants() {
-            match self.faces.iter().find(|(k, _)| *k == key) {
+        for (i, (platform, _)) in app.gift_wants() {
+            match self.faces.iter().find(|(p, _)| *p == platform) {
                 Some((_, tex)) => app.set_gift_box(i, *tex),
-                None if self.asked.contains(&key) => {}
+                None if self.asked.contains(&platform) => {}
                 None => {
                     if let Some(worker) = &self.worker {
-                        let _ = worker.jobs.send(key.clone());
+                        let _ = worker.jobs.send(platform);
                     }
-                    self.asked.push(key);
+                    self.asked.push(platform);
                 }
             }
         }

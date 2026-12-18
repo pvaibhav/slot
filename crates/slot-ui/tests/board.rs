@@ -1,9 +1,9 @@
 use slot_store::{Cart, Core, Platform};
 use slot_ui::{
-    board_at, board_face, board_in, chip_face, chip_shadow_face, lid_at, lift_of, on_board, padded,
+    board_at, board_face, board_in, chip_face, chip_shadow_face, lid_at, lift_of, padded,
     rom_marking, rom_marking_face, shelf_cart, slide_of, socket_face, Canvas, CartFace, Placed,
-    BOARD_H, BOARD_W, CART_H, CART_W, CHIP_H, CHIP_W, LID_TURN, ROM_H, ROM_W, ROM_X, ROM_Y,
-    SHADOW_H, SHADOW_W, SLIDE_SHARE, SLIDE_UP, SOCKET_H, SOCKET_W, TURN_PAD,
+    BOARD_H, BOARD_W, CART_H, CART_W, CHIP_H, CHIP_W, GBA_SEATS, LID_TURN, ROM_H, ROM_W, ROM_X,
+    ROM_Y, SHADOW_H, SHADOW_W, SLIDE_SHARE, SLIDE_UP, SOCKET_H, SOCKET_W, TURN_PAD,
 };
 
 fn cart(stem: &str, code: &str) -> Cart {
@@ -249,8 +249,8 @@ fn the_lift_starts_where_the_slide_ends() {
 #[test]
 fn board_units_land_on_the_panel_at_one_and_a_half_times() {
     let board = board_at(Canvas::FRAMED, 1.0);
-    assert_eq!(on_board(board, 0.0, 0.0), (180.0, 150.0));
-    assert_eq!(on_board(board, 240.0, 135.0), (540.0, 362.0));
+    assert_eq!(GBA_SEATS.at(board, 0.0, 0.0), (180.0, 150.0));
+    assert_eq!(GBA_SEATS.at(board, 240.0, 135.0), (540.0, 362.0));
 }
 
 #[test]

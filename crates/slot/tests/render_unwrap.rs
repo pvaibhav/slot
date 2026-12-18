@@ -52,7 +52,7 @@ fn rig() -> Option<Rig> {
     let cart = c.create_texture(1, 1, &[CART[0], CART[1], CART[2], 255]);
     let mut face = |p: Platform| {
         let (w, h) = box_size(p);
-        c.create_texture(w, h, &box_face(&art, p, STEM))
+        c.create_texture(w, h, &box_face(&art, p))
     };
     let face = [face(Platform::Gba), face(Platform::Gb)];
     Some(Rig {

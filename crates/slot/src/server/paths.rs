@@ -1,3 +1,4 @@
+use slot_store::CardNameFault;
 use std::path::{Path, PathBuf};
 
 const HIDDEN: [&str; 2] = ["system", "cache"];
@@ -79,22 +80,18 @@ pub fn resolve(root: &Path, segments: &[String]) -> Result<PathBuf, Refused> {
 
 pub fn card_name(name: &str) -> Result<(), Refused> {
     let bad = |why: &str| Err(Refused::new(400, format!("{name:?} {why}")));
-    if name.is_empty() {
-        return Err(Refused::new(400, "empty file name"));
-    }
-    if name.ends_with(' ') || name.ends_with('.') {
-        return bad("ends with a space or dot, which the card cannot store");
-    }
-    if let Some((stem, _)) = name.rsplit_once('.') {
-        if stem.ends_with(' ') {
-            return bad("has a space before the extension, which the card cannot store");
+    let space_before_ext = name
+        .rsplit_once('.')
+        .is_some_and(|(stem, _)| stem.ends_with(' '));
+    match slot_store::card_name_fault(name) {
+        Some(CardNameFault::Empty) => Err(Refused::new(400, "empty file name")),
+        Some(CardNameFault::TrailingSpaceOrDot) => {
+            bad("ends with a space or dot, which the card cannot store")
         }
+        _ if space_before_ext => {
+            bad("has a space before the extension, which the card cannot store")
+        }
+        Some(CardNameFault::BadChar) => bad("has a character the card cannot store"),
+        None => Ok(()),
     }
-    if name
-        .chars()
-        .any(|c| c.is_control() || "\\/:*?\"<>|".contains(c))
-    {
-        return bad("has a character the card cannot store");
-    }
-    Ok(())
 }

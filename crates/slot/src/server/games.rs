@@ -1,6 +1,5 @@
 use std::collections::{HashMap, HashSet};
 use std::fs;
-use std::io;
 use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;
 
@@ -10,21 +9,13 @@ use slot_store::{atomic_write, listing, scan_platform, Cart, Core, Platform, Sta
 use super::files::same_inode;
 use super::paths::{card_name, resolve, Refused};
 use super::refs::{self, GuideMove};
-use super::{Body, Reply, Request};
+use super::{drain, ok, refused, take_body, Reply, Request};
 
 pub(super) const IMMUTABLE: &str = "public, max-age=31536000, immutable";
 const SAVE_EXTENSIONS: [&str; 2] = ["sav", "srm"];
 const PNG_MAGIC: &[u8] = b"\x89PNG\r\n\x1a\n";
 const MAX_ART: usize = 8 * 1024 * 1024;
 const MAX_GUIDE: usize = 4 * 1024 * 1024;
-
-pub(super) fn refused(r: Refused) -> Reply {
-    Reply::error(r.status, &r.message)
-}
-
-pub(super) fn ok() -> Reply {
-    Reply::json(json!({ "ok": true }))
-}
 
 fn served() -> impl Iterator<Item = Platform> {
     #[cfg(feature = "nds")]
@@ -309,14 +300,6 @@ pub fn games(root: &Path, mut req: Request) -> Reply {
         }
         _ => Reply::error(404, "not found"),
     }
-}
-
-fn take_body(req: &mut Request) -> Body {
-    std::mem::replace(&mut req.body, Body::from_bytes(Vec::new()))
-}
-
-fn drain(req: &mut Request) {
-    let _ = io::copy(&mut req.body, &mut io::sink());
 }
 
 fn art(root: &Path, cart: &Cart, req: &mut Request) -> Reply {

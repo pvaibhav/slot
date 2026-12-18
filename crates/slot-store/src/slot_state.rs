@@ -1,6 +1,7 @@
 use std::path::{Path, PathBuf};
 
 use crate::atomic::atomic_write;
+use crate::config::CONFIG_DIR;
 use crate::core::Core;
 use crate::gb_palette::{GbColors, GbPalette};
 use crate::platform::Platform;
@@ -115,16 +116,7 @@ impl WallpaperTint {
     }
 
     pub fn step(self, right: bool) -> WallpaperTint {
-        let n = WallpaperTint::ALL.len();
-        let at = WallpaperTint::ALL
-            .iter()
-            .position(|t| *t == self)
-            .unwrap_or(0);
-        WallpaperTint::ALL[if right {
-            (at + 1) % n
-        } else {
-            (at + n - 1) % n
-        }]
+        step(&WallpaperTint::ALL, self, right)
     }
 }
 
@@ -365,14 +357,18 @@ impl Shader {
     }
 
     pub fn step(self, choices: &[Shader], right: bool) -> Shader {
-        let n = choices.len();
-        let at = choices.iter().position(|&s| s == self).unwrap_or(0);
-        choices[if right {
-            (at + 1) % n
-        } else {
-            (at + n - 1) % n
-        }]
+        step(choices, self, right)
     }
+}
+
+fn step<T: Copy + PartialEq>(choices: &[T], from: T, right: bool) -> T {
+    let n = choices.len();
+    let at = choices.iter().position(|c| *c == from).unwrap_or(0);
+    choices[if right {
+        (at + 1) % n
+    } else {
+        (at + n - 1) % n
+    }]
 }
 
 impl Default for SlotState {
@@ -420,7 +416,7 @@ impl Default for SlotState {
 }
 
 fn state_path(root: &Path) -> PathBuf {
-    root.join("Config").join("slot.state")
+    root.join(CONFIG_DIR).join("slot.state")
 }
 
 pub fn legacy_turbo_off(root: &Path) -> bool {
@@ -435,7 +431,7 @@ const RECENTS_FILE: &str = "recents.txt";
 const FAVORITES_FILE: &str = "favorites.txt";
 
 fn list_path(root: &Path, name: &str) -> PathBuf {
-    root.join("Config").join(name)
+    root.join(CONFIG_DIR).join(name)
 }
 
 pub fn read_slot_state(root: &Path) -> SlotState {
@@ -451,9 +447,12 @@ pub fn read_slot_state(root: &Path) -> SlotState {
 }
 
 fn read_list(root: &Path, name: &str) -> Vec<Recent> {
-    let text = std::fs::read_to_string(list_path(root, name)).unwrap_or_default();
+    parse_recents(&std::fs::read_to_string(list_path(root, name)).unwrap_or_default())
+}
+
+pub(crate) fn parse_recents(text: &str) -> Vec<Recent> {
     let mut list: Vec<Recent> = Vec::new();
-    for r in text.lines().filter_map(recent_value) {
+    for r in text.lines().filter_map(|l| recent_value(l.trim())) {
         if !list.contains(&r) {
             list.push(r);
         }
@@ -462,10 +461,7 @@ fn read_list(root: &Path, name: &str) -> Vec<Recent> {
 }
 
 fn write_list(root: &Path, name: &str, list: &[Recent]) -> std::io::Result<()> {
-    let text: String = list
-        .iter()
-        .map(|r| format!("{}/{}\n", platform_key(r.platform), r.stem))
-        .collect();
+    let text: String = list.iter().map(|r| recent_key(r) + "\n").collect();
     let path = list_path(root, name);
     if std::fs::read(&path).map_or(text.is_empty(), |old| old == text.as_bytes()) {
         return Ok(());
@@ -518,11 +514,7 @@ pub fn write_slot_state(root: &Path, s: &SlotState) -> std::io::Result<()> {
     text.push_str(&format!("shelf={}\n", s.shelf.as_deref().unwrap_or("")));
     text.push_str(&format!(
         "shelf_cart={}\n",
-        s.shelf_cart.as_ref().map_or(String::new(), |r| format!(
-            "{}/{}",
-            platform_key(r.platform),
-            r.stem
-        ))
+        s.shelf_cart.as_ref().map_or(String::new(), recent_key)
     ));
     text.push_str(&format!("shelf_mode={}\n", s.shelf_mode.key()));
     text.push_str(&format!(
@@ -631,7 +623,9 @@ fn parse(text: &str) -> Option<SlotState> {
         muted: muted?,
         muted_hp: muted_hp.or(muted)?,
         clock_set: clock_set?,
-        zone: zone.or_else(|| utc_offset_min.map(|m| Zone::for_offset(i64::from(m), now())))?,
+        zone: zone.or_else(|| {
+            utc_offset_min.map(|m| Zone::for_offset(i64::from(m), crate::stamp::now_secs()))
+        })?,
         clock_24h: clock_24h.unwrap_or(fallback.clock_24h),
         network_time: network_time.unwrap_or(fallback.network_time),
         colour_correction_gba: colour_correction_gba
@@ -672,6 +666,10 @@ pub(crate) fn platform_key(platform: Platform) -> String {
     platform.dir_name().to_ascii_lowercase()
 }
 
+pub(crate) fn recent_key(r: &Recent) -> String {
+    format!("{}/{}", platform_key(r.platform), r.stem)
+}
+
 pub(crate) fn recent_value(value: &str) -> Option<Recent> {
     let (platform, stem) = value.split_once('/')?;
     Some(Recent {
@@ -705,10 +703,4 @@ fn overlay_name(value: &str) -> Option<String> {
 
 fn flag(value: &str) -> Option<bool> {
     level(value, 1).map(|n| n == 1)
-}
-
-fn now() -> i64 {
-    std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |d| d.as_secs() as i64)
 }

@@ -1,5 +1,5 @@
 use crate::quad::Quad;
-use crate::shaders::{PAPER_FRAG, PAPER_VERT, SPRITE_FRAG, SPRITE_VERT};
+use crate::shaders::{PAPER_FRAG, PAPER_FRAG_HEAD, PAPER_VERT, SPRITE_FRAG, SPRITE_VERT};
 use crate::surface::{GfxError, OUT_H, OUT_W};
 
 #[derive(Copy, Clone, PartialEq, Eq, Debug)]
@@ -76,6 +76,13 @@ const FOLD_R: f32 = 24.0;
 const FLAP_SQUASH: f32 = 1.5;
 const BOW_SPREAD: f32 = 6.0;
 
+fn paper_frag() -> String {
+    format!(
+        "{PAPER_FRAG_HEAD}const vec2 SZ = vec2({:?}, {:?});\nconst vec2 D = vec2({:?}, {:?});\nconst float SQ = {:?};\nconst float R = {:?};\n{PAPER_FRAG}",
+        SHEET[0], SHEET[1], FOLD_DIR[0], FOLD_DIR[1], FLAP_SQUASH, FOLD_R
+    )
+}
+
 pub fn paper_flap_shows(fold: f32) -> bool {
     fold >= FOLD_R * std::f32::consts::FRAC_PI_2
 }
@@ -122,7 +129,7 @@ struct PaperPass {
 
 impl PaperPass {
     fn new() -> Result<PaperPass, GfxError> {
-        let prog = crate::shaders::program(PAPER_VERT, PAPER_FRAG)?;
+        let prog = crate::shaders::program(PAPER_VERT, &paper_frag())?;
         let at = |name: &str| crate::gl::uniform_location(prog, name);
         unsafe {
             gl::UseProgram(prog);

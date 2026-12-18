@@ -7,6 +7,8 @@ use rustybuzz::{
     Face, Feature, UnicodeBuffer,
 };
 
+use crate::text;
+
 const HAND_TTF: &[u8] = include_bytes!("../assets/NoSmear.ttf");
 const HAND_STROKES: &[u8] = include_bytes!("../assets/NoSmear.strokes.json");
 
@@ -146,7 +148,7 @@ pub fn hand_font() -> Option<&'static Hand> {
     .as_ref()
 }
 
-fn fnv(s: &str) -> u64 {
+pub fn fnv(s: &str) -> u64 {
     let mut h: u64 = 0xcbf2_9ce4_8422_2325;
     for b in s.as_bytes() {
         h ^= *b as u64;
@@ -250,7 +252,7 @@ impl Hand {
             let left = (dst_w as f32 - width) / 2.0;
             for g in placed {
                 let (m, cov) = self.raster.rasterize_indexed(g.glyph, px);
-                stamp(
+                text::stamp(
                     &mut out,
                     dst_w,
                     dst_h,
@@ -369,7 +371,7 @@ impl Hand {
                 let lift = (gx - mid) * slope;
                 let base = baseline - g.y + lift;
                 let (m, cov) = self.raster.rasterize_indexed(g.glyph, px);
-                stamp(
+                text::stamp(
                     &mut ink,
                     w,
                     h,
@@ -531,24 +533,6 @@ fn disc(mask: &mut [u8], w: u32, h: u32, c: [f32; 2], r: f32) {
             let a = ((r + 0.5 - d).clamp(0.0, 1.0) * 255.0) as u8;
             let i = (y * w + x) as usize;
             mask[i] = mask[i].max(a);
-        }
-    }
-}
-
-#[allow(clippy::too_many_arguments)]
-fn stamp(dst: &mut [u8], dst_w: u32, dst_h: u32, x: i32, y: i32, cov: &[u8], gw: u32, gh: u32) {
-    for gy in 0..gh {
-        let dy = y + gy as i32;
-        if dy < 0 || dy >= dst_h as i32 {
-            continue;
-        }
-        for gx in 0..gw {
-            let dx = x + gx as i32;
-            if dx < 0 || dx >= dst_w as i32 {
-                continue;
-            }
-            let i = (dy as u32 * dst_w + dx as u32) as usize;
-            dst[i] = dst[i].max(cov[(gy * gw + gx) as usize]);
         }
     }
 }

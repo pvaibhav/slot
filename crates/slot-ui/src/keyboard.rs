@@ -5,10 +5,10 @@ use crate::draw::{Canvas, Draw, TexId};
 use crate::guide::{draw_help_screen, help_rows_face, GUIDE_HELP_HINT};
 use crate::hud::footer_ink;
 use crate::icon::{icon_coverage, Icon};
-use crate::plate::{blit, hint_face, title_face, word_ink, UndoFace, CAP_GAP, HINT_EDGE};
-use crate::power_menu::{heading_face, MENU_INK};
-use crate::quick_menu::{button_face, button_pair, draw_menu_ground, DIM_INK};
-use crate::slot_chrome::MOUTH_H;
+use crate::plate::{blit, hint_face, title_face, UndoFace, HINT_EDGE};
+use crate::power_menu::{menu_face, MENU_INK};
+use crate::quick_menu::{button_face, button_pair, draw_menu_ground, with_hint, DIM_INK};
+use crate::slot_chrome::{rgb, MOUTH_H};
 use crate::text;
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
@@ -490,14 +490,6 @@ pub fn key_rect(canvas: Canvas, layout: Layout, row: usize, col: usize) -> [f32;
     [left + before as f32, y, w, KEY_H as f32]
 }
 
-fn blank() -> UndoFace {
-    UndoFace {
-        rgba: Vec::new(),
-        w: 0,
-        h: 0,
-    }
-}
-
 fn plain(line: &str, px: f32) -> text::Layout {
     text::Layout {
         lines: vec![line.to_string()],
@@ -510,7 +502,7 @@ const LINE_LEAD: f32 = 1.0;
 
 fn line_face(line: &str, px: f32, h: u32, ink: [u8; 3]) -> (UndoFace, f32) {
     let Some(font) = text::label_font() else {
-        return (blank(), 0.0);
+        return (UndoFace::default(), 0.0);
     };
     let set = text::line_width(font, line, px, 0.0);
     let w = set.ceil() as u32 + 2;
@@ -535,27 +527,11 @@ pub fn keyboard_text_face(kb: &Keyboard) -> (UndoFace, Vec<f32>) {
 }
 
 fn subtitle_face(label: &str, alert: bool) -> UndoFace {
-    let Some(font) = text::label_font() else {
-        return blank();
-    };
     let (px, ink) = match alert {
         true => (ALERT_PX, MENU_INK),
         false => (SUBTITLE_PX, DIM_INK),
     };
-    let layout = text::fit(font, label, f32::INFINITY, 1, px, px);
-    let set = layout
-        .lines
-        .iter()
-        .map(|l| text::line_width(font, l, layout.px, layout.tracking))
-        .fold(0.0, f32::max);
-    let w = set.ceil() as u32 + 2;
-    let mut rgba = vec![0u8; (w * SUBTITLE_H * 4) as usize];
-    text::draw_centred(&mut rgba, w, SUBTITLE_H, &layout, ink);
-    UndoFace {
-        rgba,
-        w,
-        h: SUBTITLE_H,
-    }
+    text::line_face(label, f32::INFINITY, px, px, SUBTITLE_H, 1, ink)
 }
 
 fn tile(w: u32, h: u32, fill: [u8; 4]) -> Vec<u8> {
@@ -574,19 +550,6 @@ fn tile(w: u32, h: u32, fill: [u8; 4]) -> Vec<u8> {
         }
     }
     rgba
-}
-
-fn ink_over(px: &mut [u8], a: u8, ink: [u8; 3]) {
-    let a = a as u32;
-    let under = px[3] as u32 * (255 - a) / 255;
-    let out = a + under;
-    if out == 0 {
-        return;
-    }
-    for c in 0..3 {
-        px[c] = ((ink[c] as u32 * a + px[c] as u32 * under + out / 2) / out) as u8;
-    }
-    px[3] = out as u8;
 }
 
 fn cap_icon(cap: Cap) -> Option<Icon> {
@@ -614,7 +577,7 @@ fn cap_face(kb: &Keyboard, cap: Cap, chosen: bool, key_w: u32) -> UndoFace {
                     let a = cov[(gy * iw + gx) as usize];
                     if a > 0 {
                         let at = (((y0 + gy) * w + x0 + gx) * 4) as usize;
-                        ink_over(&mut rgba[at..at + 4], a, ink);
+                        text::blend(&mut rgba[at..at + 4], a as u32, ink);
                     }
                 }
             }
@@ -641,21 +604,6 @@ pub fn keyboard_cap_faces(kb: &Keyboard, canvas: Canvas) -> Vec<Vec<[UndoFace; 2
                 .collect()
         })
         .collect()
-}
-
-fn legend(button: UndoFace, word: &str, button_first: bool) -> UndoFace {
-    let word = word_ink(word, footer_ink(false));
-    let w = button.w + CAP_GAP + word.w + HINT_EDGE;
-    let h = button.h;
-    let mut rgba = vec![0u8; (w * h * 4) as usize];
-    let (button_x, word_x) = match button_first {
-        true => (0, button.w + CAP_GAP),
-        false => (word.w + CAP_GAP, 0),
-    };
-    blit(&mut rgba, w, &button.rgba, button.w, button.h, button_x, 0);
-    let word_y = h.saturating_sub(word.h) / 2;
-    blit(&mut rgba, w, &word.rgba, word.w, word.h, word_x, word_y);
-    UndoFace { rgba, w, h }
 }
 
 pub const KEYBOARD_HELP_TITLE: &str = "Keyboard Help";
@@ -717,7 +665,7 @@ pub fn keyboard_help_face(layout: Layout) -> UndoFace {
 pub fn keyboard_faces(kb: &Keyboard, canvas: Canvas) -> KeyboardFaces {
     let (text, stops) = keyboard_text_face(kb);
     KeyboardFaces {
-        title: heading_face(kb.title()),
+        title: menu_face(kb.title()),
         subtitle: kb.subtitle().map(|s| subtitle_face(s, kb.alert())),
         text,
         stops,
@@ -726,8 +674,18 @@ pub fn keyboard_faces(kb: &Keyboard, canvas: Canvas) -> KeyboardFaces {
         help_title: title_face(KEYBOARD_HELP_TITLE),
         help_back: hint_face(GUIDE_HELP_HINT.0, GUIDE_HELP_HINT.1),
         legends: [
-            legend(button_face(ButtonLegend::Y), "Cancel", true),
-            legend(button_face(ButtonLegend::Menu), "Help", false),
+            with_hint(
+                button_face(ButtonLegend::Y),
+                "Cancel",
+                Some(footer_ink(false)),
+                true,
+            ),
+            with_hint(
+                button_face(ButtonLegend::Menu),
+                "Help",
+                Some(footer_ink(false)),
+                false,
+            ),
         ],
     }
 }
@@ -741,15 +699,6 @@ fn place(out: &mut Vec<Draw>, (tex, w, h): KeyTex, x: f32, y: f32) {
         tex,
         alpha: 1.0,
     });
-}
-
-fn colour(ink: [u8; 3]) -> [f32; 4] {
-    [
-        ink[0] as f32 / 255.0,
-        ink[1] as f32 / 255.0,
-        ink[2] as f32 / 255.0,
-        1.0,
-    ]
 }
 
 fn draw_field(canvas: Canvas, faces: &KeyboardTex, kb: &Keyboard, out: &mut Vec<Draw>) {
@@ -779,14 +728,14 @@ fn draw_field(canvas: Canvas, faces: &KeyboardTex, kb: &Keyboard, out: &mut Vec<
         y: FIELD_Y + canvas.inset_y() + CARET_INSET,
         w: CARET_W,
         h: FIELD_H as f32 - 2.0 * CARET_INSET,
-        colour: colour(MENU_INK),
+        colour: rgb(MENU_INK),
     });
     out.push(Draw::Rect {
         x: RULE_X,
         y: RULE_Y + canvas.inset_y(),
         w: canvas.w - 2.0 * RULE_X,
         h: RULE_H,
-        colour: colour(DIM_INK),
+        colour: rgb(DIM_INK),
     });
 }
 

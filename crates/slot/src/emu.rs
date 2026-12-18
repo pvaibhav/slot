@@ -11,6 +11,7 @@ use slot_retro::{mask_for, ButtonMask, Link, LinkChannel, RetroCore, Rumble, NET
 use crate::audio::Ring;
 use crate::drc::{drc_ratio, drc_target};
 use crate::frames::{FrameRef, Frames};
+use crate::input::touch;
 use crate::link_state;
 use crate::persist::Snapshot;
 use crate::resample::Resampler;
@@ -194,7 +195,7 @@ impl EmuHandle {
         let frames = Frames::new((w * h * 4) as usize);
         let shared = Arc::new(Shared {
             input: AtomicU16::new(0),
-            touch: AtomicU32::new(NO_TOUCH),
+            touch: AtomicU32::new(touch::pack(None)),
             lid: AtomicBool::new(false),
             speed: AtomicU8::new(Speed::Paused as u8),
             observed: AtomicU8::new(Speed::Paused as u8),
@@ -352,7 +353,7 @@ impl EmuHandle {
     }
 
     pub fn set_touch(&self, at: Option<(u8, u8)>) {
-        self.shared.touch.store(pack_touch(at), Ordering::Relaxed);
+        self.shared.touch.store(touch::pack(at), Ordering::Relaxed);
     }
 
     pub fn set_lid(&self, shut: bool) {
@@ -730,7 +731,7 @@ impl Worker {
                 self.shared.clocked.notify_all();
             }
             let input = ButtonMask(self.shared.input.load(Ordering::Relaxed));
-            core.set_touch(unpack_touch(self.shared.touch.load(Ordering::Relaxed)));
+            core.set_touch(touch::unpack(self.shared.touch.load(Ordering::Relaxed)));
             core.set_lid(self.shared.lid.load(Ordering::Relaxed));
             crate::latency::emu_frame(input.0);
             let mut span = 1u32;
@@ -1110,16 +1111,6 @@ impl Worker {
     fn speed(&self) -> Speed {
         Speed::from_u8(self.shared.speed.load(Ordering::Relaxed))
     }
-}
-
-const NO_TOUCH: u32 = u32::MAX;
-
-fn pack_touch(at: Option<(u8, u8)>) -> u32 {
-    at.map_or(NO_TOUCH, |(x, y)| (x as u32) << 8 | y as u32)
-}
-
-fn unpack_touch(packed: u32) -> Option<(u8, u8)> {
-    (packed != NO_TOUCH).then_some(((packed >> 8) as u8, packed as u8))
 }
 
 fn flush_outbound(transport: &mut Option<Box<dyn LinkChannel>>, link: &Link) {

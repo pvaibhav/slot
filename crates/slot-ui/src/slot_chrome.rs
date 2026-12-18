@@ -49,7 +49,18 @@ const RECESS: [u8; 3] = [0x1a, 0x1a, 0x1d];
 const OPENING: [u8; 3] = [0x05, 0x05, 0x08];
 const EDGE: [u8; 3] = [0x4d, 0x4d, 0x57];
 
-fn rgb(c: [u8; 3]) -> [f32; 4] {
+pub(crate) fn colour_rect(cart: &Cart, [x, y, w, h]: [f32; 4], alpha: f32) -> Draw {
+    let [r, g, b, _] = rgb(label_colour(&label_text(cart)));
+    Draw::Rect {
+        x,
+        y,
+        w,
+        h,
+        colour: [r, g, b, alpha],
+    }
+}
+
+pub(crate) fn rgb(c: [u8; 3]) -> [f32; 4] {
     [
         c[0] as f32 / 255.0,
         c[1] as f32 / 255.0,
@@ -171,21 +182,7 @@ impl SlotChrome<'_> {
                 tex,
                 alpha: cart_alpha,
             },
-            None => {
-                let c = label_colour(&label_text(self.cart));
-                Draw::Rect {
-                    x,
-                    y,
-                    w: cw,
-                    h: ch,
-                    colour: [
-                        c[0] as f32 / 255.0,
-                        c[1] as f32 / 255.0,
-                        c[2] as f32 / 255.0,
-                        cart_alpha,
-                    ],
-                }
-            }
+            None => colour_rect(self.cart, [x, y, cw, ch], cart_alpha),
         });
 
         if let Some((tex, alpha)) = self.alert {

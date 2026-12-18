@@ -29,11 +29,7 @@ pub fn rebuild_count_face(text: &str) -> UndoFace {
 
 fn line_face(label: &str, px: f32, h: u32) -> UndoFace {
     let Some(font) = text::label_font() else {
-        return UndoFace {
-            rgba: Vec::new(),
-            w: 0,
-            h: 0,
-        };
+        return UndoFace::default();
     };
     let w = OUT_W;
     let mut rgba = vec![0u8; (w * h * 4) as usize];
@@ -49,11 +45,7 @@ fn trim(rgba: &[u8], w: u32, h: u32) -> UndoFace {
     let (Some(&top), Some(&bottom), Some(&left), Some(&right)) =
         (rows.first(), rows.last(), cols.first(), cols.last())
     else {
-        return UndoFace {
-            rgba: Vec::new(),
-            w: 0,
-            h: 0,
-        };
+        return UndoFace::default();
     };
     let (tw, th) = (right - left + 1, bottom - top + 1);
     let mut out = Vec::with_capacity((tw * th * 4) as usize);

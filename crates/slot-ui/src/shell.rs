@@ -10,6 +10,24 @@ pub enum Finish {
     Glitter,
 }
 
+impl Finish {
+    pub fn stored(self) -> ShellFinish {
+        match self {
+            Finish::Solid => ShellFinish::Solid,
+            Finish::Translucent => ShellFinish::Clear,
+            Finish::Glitter => ShellFinish::Glitter,
+        }
+    }
+
+    pub fn from_stored(finish: ShellFinish) -> Finish {
+        match finish {
+            ShellFinish::Solid => Finish::Solid,
+            ShellFinish::Clear => Finish::Translucent,
+            ShellFinish::Glitter => Finish::Glitter,
+        }
+    }
+}
+
 #[derive(Copy, Clone, PartialEq, Eq, Debug)]
 pub struct Shell {
     pub colour: [u8; 3],
@@ -113,12 +131,7 @@ fn gba_code(cart: &Cart) -> String {
 
 fn chosen_shell(cart: &Cart) -> Option<Shell> {
     let choice = cart.shell?;
-    let finish = match choice.finish {
-        ShellFinish::Solid => Finish::Solid,
-        ShellFinish::Clear => Finish::Translucent,
-        ShellFinish::Glitter => Finish::Glitter,
-    };
-    Some(shell(choice.colour, finish))
+    Some(shell(choice.colour, Finish::from_stored(choice.finish)))
 }
 
 pub fn gba_shell_for(code: &str) -> Shell {
@@ -150,59 +163,6 @@ fn flag_shell(class: Class) -> Shell {
         Class::DualMode => DUAL_MODE_SHELL,
         Class::ColourOnly => GB_CLEAR_SHELL,
     }
-}
-
-pub fn table_keys() -> Vec<&'static str> {
-    EXACT.iter().map(|(k, _)| *k).collect()
-}
-
-pub fn gba_plastics() -> Vec<[u8; 3]> {
-    let mut colours = vec![DEFAULT_SHELL.colour, FAMILY[0].1.colour];
-    colours.extend(EXACT.iter().map(|(_, s)| s.colour));
-    unique(colours)
-}
-
-pub fn gb_plastics() -> Vec<[u8; 3]> {
-    let mut colours = vec![
-        DMG_SHELL.colour,
-        DUAL_MODE_SHELL.colour,
-        GB_CLEAR_SHELL.colour,
-    ];
-    colours.extend(
-        GB_CODES
-            .iter()
-            .chain(GB_OVERSEAS_TITLES)
-            .map(|(_, s)| s.colour),
-    );
-    unique(colours)
-}
-
-fn unique(colours: Vec<[u8; 3]>) -> Vec<[u8; 3]> {
-    let mut out = Vec::new();
-    for colour in colours {
-        if !out.contains(&colour) {
-            out.push(colour);
-        }
-    }
-    out
-}
-
-pub fn gb_table_shells() -> Vec<Shell> {
-    GB_CODES
-        .iter()
-        .chain(GB_OVERSEAS_TITLES)
-        .map(|(_, s)| *s)
-        .collect()
-}
-
-pub fn lookup_order_is_exact_then_family_then_default() -> bool {
-    const A: Shell = shell([1, 1, 1], Finish::Solid);
-    const B: Shell = shell([2, 2, 2], Finish::Solid);
-    let exact = [("MSK", A)];
-    let family = [(b'M', B)];
-    lookup("MSKE", &exact, &family) == A
-        && lookup("MPOE", &exact, &family) == B
-        && lookup("ZZZZ", &exact, &family) == DEFAULT_SHELL
 }
 
 fn lookup(code: &str, exact: &[(&str, Shell)], family: &[(u8, Shell)]) -> Shell {
@@ -275,4 +235,186 @@ pub fn shell_presets() -> Vec<(&'static str, Shell)> {
         }),
     );
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use slot_store::{Outline, ShellChoice};
+
+    fn table_keys() -> Vec<&'static str> {
+        EXACT.iter().map(|(k, _)| *k).collect()
+    }
+
+    fn gba_plastics() -> Vec<[u8; 3]> {
+        let mut colours = vec![DEFAULT_SHELL.colour, FAMILY[0].1.colour];
+        colours.extend(EXACT.iter().map(|(_, s)| s.colour));
+        unique(colours)
+    }
+
+    fn gb_plastics() -> Vec<[u8; 3]> {
+        let mut colours = vec![
+            DMG_SHELL.colour,
+            DUAL_MODE_SHELL.colour,
+            GB_CLEAR_SHELL.colour,
+        ];
+        colours.extend(
+            GB_CODES
+                .iter()
+                .chain(GB_OVERSEAS_TITLES)
+                .map(|(_, s)| s.colour),
+        );
+        unique(colours)
+    }
+
+    fn unique(colours: Vec<[u8; 3]>) -> Vec<[u8; 3]> {
+        let mut out = Vec::new();
+        for colour in colours {
+            if !out.contains(&colour) {
+                out.push(colour);
+            }
+        }
+        out
+    }
+
+    fn distance(a: [u8; 3], b: [f32; 4]) -> u32 {
+        (0..3)
+            .map(|i| (a[i] as i32 - (b[i] * 255.0).round() as i32).unsigned_abs())
+            .sum()
+    }
+
+    fn gb_table_shells() -> Vec<Shell> {
+        GB_CODES
+            .iter()
+            .chain(GB_OVERSEAS_TITLES)
+            .map(|(_, s)| *s)
+            .collect()
+    }
+
+    #[test]
+    fn lookup_order_is_exact_then_family_then_default() {
+        const A: Shell = shell([1, 1, 1], Finish::Solid);
+        const B: Shell = shell([2, 2, 2], Finish::Solid);
+        let exact = [("MSK", A)];
+        let family = [(b'M', B)];
+        assert_eq!(lookup("MSKE", &exact, &family), A);
+        assert_eq!(lookup("MPOE", &exact, &family), B);
+        assert_eq!(lookup("ZZZZ", &exact, &family), DEFAULT_SHELL);
+    }
+
+    #[test]
+    fn the_clear_carts_are_clear_and_the_rest_are_solid() {
+        for code in table_keys() {
+            let clear = code == "RZW" || ["AX", "BPE", "U3"].iter().any(|p| code.starts_with(p));
+            let want = if clear {
+                Finish::Translucent
+            } else {
+                Finish::Solid
+            };
+            assert_eq!(
+                gba_shell_for(code).finish,
+                want,
+                "{code} has the wrong finish"
+            );
+        }
+        assert_eq!(
+            gba_shell_for("MSKE").finish,
+            Finish::Solid,
+            "the video family is not solid"
+        );
+        assert_eq!(
+            gba_shell_for("ZZZZ").finish,
+            Finish::Solid,
+            "the default is not solid"
+        );
+    }
+
+    #[test]
+    fn no_two_table_entries_share_a_key() {
+        let mut keys: Vec<&str> = table_keys();
+        keys.sort();
+        let before = keys.len();
+        keys.dedup();
+        assert_eq!(keys.len(), before, "two entries claim the same key");
+        assert!(
+            keys.iter().all(|k| k.len() == 3 || k.len() == 4),
+            "keys are a region free prefix or one region's whole code"
+        );
+    }
+
+    #[test]
+    fn each_table_plastic_is_the_neutral_shell_blended_with_its_colour() {
+        let pak = |platform: Platform, outline: Outline, colour: [u8; 3]| Cart {
+            platform,
+            stem: "Pak".to_string(),
+            rom: std::path::PathBuf::new(),
+            label: None,
+            title: String::new(),
+            code: "BPEE".to_string(),
+            shell: Some(ShellChoice {
+                outline,
+                colour,
+                finish: ShellFinish::Solid,
+            }),
+            tags: Vec::new(),
+        };
+        let sample = |cart: &Cart, x: u32, y: u32| {
+            let f = crate::cart::cart_face(cart);
+            let i = ((y * f.w + x) * 4) as usize;
+            [f.rgba[i], f.rgba[i + 1], f.rgba[i + 2]]
+        };
+        for colour in gba_plastics() {
+            let cart = pak(Platform::Gba, Outline::Auto, colour);
+            assert_eq!(
+                sample(&cart, 32, 40),
+                colour,
+                "gba {colour:?} was tinted or substituted"
+            );
+        }
+        for colour in gb_plastics() {
+            let cart = pak(Platform::Gb, Outline::Notched, colour);
+            assert_eq!(
+                sample(&cart, 20, 20),
+                colour,
+                "gb {colour:?} was tinted or substituted"
+            );
+        }
+    }
+
+    #[test]
+    fn every_shell_is_visible_against_the_backdrop() {
+        let codes = ["", "AMTE", "MSKE"].into_iter().chain(table_keys());
+        for code in codes {
+            let s = gba_shell_for(code);
+            let d = distance(s.colour, slot_gfx::BACKDROP);
+            assert!(
+                d > 60,
+                "{code} shell {:?} is only {d}/765 from the backdrop, it will not be seen",
+                s.colour
+            );
+        }
+        assert!(distance(DEFAULT_SHELL.colour, slot_gfx::BACKDROP) > 60);
+        let paks = [
+            ("the grey pak", DMG_SHELL),
+            ("the black pak", DUAL_MODE_SHELL),
+            ("the clear pak", GB_CLEAR_SHELL),
+        ];
+        let rows = gb_table_shells()
+            .into_iter()
+            .map(|s| ("a Game Boy table row", s));
+        for (what, s) in paks.into_iter().chain(rows) {
+            let d = distance(s.colour, slot_gfx::BACKDROP);
+            assert!(
+                d > 60,
+                "{what} {:?} is only {d}/765 from the backdrop, it will not be seen",
+                s.colour
+            );
+        }
+        for (name, s) in shell_presets() {
+            assert!(
+                distance(s.colour, slot_gfx::BACKDROP) > 60,
+                "the {name} preset will not be seen"
+            );
+        }
+    }
 }

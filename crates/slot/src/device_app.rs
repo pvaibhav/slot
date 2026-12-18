@@ -1,4 +1,3 @@
-use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use slot::app::BottomSource;
@@ -8,8 +7,6 @@ use slot::pacer::Pacer;
 use slot::screen::Screen;
 use slot_gfx::{Compositor, DsPass, DsScreen, FbdevSurface, KmsSurface, Surface};
 use slot_power::{trace_first_frame, DevicePlatform};
-
-const CARD: &str = "/mnt/sdcard";
 
 const MIN_FRAME: Duration = Duration::from_millis(12);
 
@@ -25,9 +22,7 @@ pub fn run() {
     let audio = std::thread::Builder::new()
         .name("slot-audio-open".into())
         .spawn(slot::audio::opened_sink);
-    let root = std::env::var_os("SLOT_ROOT")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| PathBuf::from(CARD));
+    let root = slot::root::card_root();
     let opened: Result<Box<dyn Surface>, _> = match slot::baseos::var("BASEOS_PLATFORM").as_deref()
     {
         Some("rk3568") => KmsSurface::new().map(|s| Box::new(s) as Box<dyn Surface>),

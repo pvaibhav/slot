@@ -1,7 +1,7 @@
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
-use super::wpa::{apply_auto_join, parse_saved};
+use super::wpa::{apply_auto_join, parse_saved, strongest};
 use super::{Backend, Saved, Scanned, State, Status};
 
 struct Net {
@@ -166,9 +166,7 @@ impl Backend for Fake {
 
     fn scan(&mut self) -> Vec<Scanned> {
         self.note("scan".into());
-        let mut v = self.nearby.lock().unwrap().clone();
-        v.sort_by(|a, b| b.signal.cmp(&a.signal).then_with(|| a.ssid.cmp(&b.ssid)));
-        v
+        strongest(self.nearby.lock().unwrap().clone())
     }
 
     fn saved(&mut self) -> Vec<Saved> {

@@ -2,12 +2,42 @@ use std::sync::OnceLock;
 
 use fontdue::{Font, FontSettings};
 
+use crate::cart::CartFace;
+
 const LABEL_TTF: &[u8] = include_bytes!("../assets/label.ttf");
 
 pub struct Layout {
     pub lines: Vec<String>,
     pub px: f32,
     pub tracking: f32,
+}
+
+impl Layout {
+    pub fn width(&self, font: &Font) -> f32 {
+        self.lines
+            .iter()
+            .map(|l| line_width(font, l, self.px, self.tracking))
+            .fold(0.0, f32::max)
+    }
+}
+
+pub(crate) fn line_face(
+    label: &str,
+    max_w: f32,
+    px: f32,
+    min_px: f32,
+    h: u32,
+    pad: u32,
+    ink: [u8; 3],
+) -> CartFace {
+    let Some(font) = label_font() else {
+        return CartFace::default();
+    };
+    let layout = fit(font, label, max_w, 1, px, min_px);
+    let w = layout.width(font).ceil() as u32 + 2 * pad;
+    let mut rgba = vec![0u8; (w * h * 4) as usize];
+    draw_centred(&mut rgba, w, h, &layout, ink);
+    CartFace { rgba, w, h }
 }
 
 pub fn label_font() -> Option<&'static Font> {
@@ -247,7 +277,16 @@ fn break_word(font: &Font, word: &str, px: f32, tracking: f32, max_w: f32) -> Ve
 }
 
 #[allow(clippy::too_many_arguments)]
-fn stamp(dst: &mut [u8], dst_w: u32, dst_h: u32, x: i32, y: i32, cov: &[u8], gw: u32, gh: u32) {
+pub(crate) fn stamp(
+    dst: &mut [u8],
+    dst_w: u32,
+    dst_h: u32,
+    x: i32,
+    y: i32,
+    cov: &[u8],
+    gw: u32,
+    gh: u32,
+) {
     for gy in 0..gh {
         let dy = y + gy as i32;
         if dy < 0 || dy >= dst_h as i32 {
@@ -264,7 +303,7 @@ fn stamp(dst: &mut [u8], dst_w: u32, dst_h: u32, x: i32, y: i32, cov: &[u8], gw:
     }
 }
 
-fn blend(px: &mut [u8], a: u32, colour: [u8; 3]) {
+pub(crate) fn blend(px: &mut [u8], a: u32, colour: [u8; 3]) {
     let under = px[3] as u32 * (255 - a) / 255;
     let out = a + under;
     for c in 0..3 {

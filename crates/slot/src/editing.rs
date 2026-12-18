@@ -233,6 +233,24 @@ pub fn ease_in(u: f32) -> f32 {
     clamp01(u).powi(3)
 }
 
+pub fn ease_in_out_quad(u: f32) -> f32 {
+    let u = clamp01(u);
+    match u < 0.5 {
+        true => 2.0 * u * u,
+        false => 1.0 - (-2.0 * u + 2.0).powi(2) / 2.0,
+    }
+}
+
+pub const fn stages_ms<T>(stages: &[(T, f64)]) -> f64 {
+    let mut total = 0.0;
+    let mut i = 0;
+    while i < stages.len() {
+        total += stages[i].1;
+        i += 1;
+    }
+    total
+}
+
 pub fn ease_in_out(u: f32) -> f32 {
     let u = clamp01(u);
     match u < 0.5 {

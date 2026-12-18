@@ -22,10 +22,6 @@ impl Jack {
     }
 }
 
-pub fn follows_jack(is_dsos: Option<&str>) -> bool {
-    is_dsos == Some("1")
-}
-
 type Seen = Option<(u64, std::time::SystemTime, u64)>;
 
 pub struct RouteWatch {

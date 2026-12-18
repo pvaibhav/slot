@@ -62,16 +62,22 @@ pub fn set(text: &str, key: &str, value: Option<&str>) -> std::io::Result<String
 }
 
 pub fn write(root: &Path, file: &str, key: &str, value: &str) -> std::io::Result<()> {
+    edit(root, file, |text| {
+        set(&text, key, Some(value))
+            .map_err(|e| std::io::Error::new(e.kind(), format!("{file} {e}")))
+    })
+}
+
+pub fn edit(
+    root: &Path,
+    file: &str,
+    change: impl FnOnce(String) -> std::io::Result<String>,
+) -> std::io::Result<()> {
     let path = root.join(file);
     let existing = match std::fs::read_to_string(&path) {
         Ok(text) => text,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
         Err(e) => return Err(e),
     };
-    let out = set(&existing, key, Some(value))
-        .map_err(|e| std::io::Error::new(e.kind(), format!("{file} {e}")))?;
-    if let Some(dir) = path.parent() {
-        std::fs::create_dir_all(dir)?;
-    }
-    crate::atomic::atomic_write(&path, out.as_bytes())
+    crate::atomic::atomic_write(&path, change(existing)?.as_bytes())
 }

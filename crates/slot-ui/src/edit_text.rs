@@ -11,24 +11,15 @@ const PICKED_INK: [u8; 3] = [0xff, 0xff, 0xff];
 const SIDE_INK: [u8; 3] = [0x9a, 0x97, 0x8f];
 
 fn line(label: &str, px: f32, ink: [u8; 3]) -> UndoFace {
-    let Some(font) = text::label_font() else {
-        return UndoFace {
-            rgba: Vec::new(),
-            w: 0,
-            h: 0,
-        };
-    };
-    let layout = text::fit(font, &label.to_uppercase(), f32::INFINITY, 1, px, px);
-    let set = layout
-        .lines
-        .iter()
-        .map(|l| text::line_width(font, l, layout.px, layout.tracking))
-        .fold(0.0, f32::max);
-    let w = set.ceil() as u32 + 2;
-    let h = (px * 1.5).ceil() as u32;
-    let mut rgba = vec![0u8; (w * h * 4) as usize];
-    text::draw_centred(&mut rgba, w, h, &layout, ink);
-    UndoFace { rgba, w, h }
+    text::line_face(
+        label,
+        f32::INFINITY,
+        px,
+        px,
+        (px * 1.5).ceil() as u32,
+        1,
+        ink,
+    )
 }
 
 pub fn heading_text_face(label: &str, large: bool) -> UndoFace {

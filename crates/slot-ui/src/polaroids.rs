@@ -22,11 +22,7 @@ pub const LEGEND: [(&str, &str); 3] = [("B", "Back"), ("Y", "Delete"), ("A", "Lo
 const WAYS_OUT: usize = 2;
 const UNDO_KEY: &str = "X";
 
-pub struct PhotoFace {
-    pub rgba: Vec<u8>,
-    pub w: u32,
-    pub h: u32,
-}
+pub type PhotoFace = crate::cart::CartFace;
 
 pub fn photo_face(entry: &StateEntry) -> PhotoFace {
     let rgba = art::cover(&entry.thumb, PHOTO_W, PHOTO_H).unwrap_or_else(|| {

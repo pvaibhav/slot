@@ -62,13 +62,12 @@ pub use bitmaps::{
 };
 pub use board::{
     bare_board_face, baseos_cart_face, board_at, board_face, board_from, board_from_shaped,
-    board_in, board_x, board_zoom, chip_face, chip_face_text, chip_shadow_face, gb_chip_face,
-    gb_socket_face, grown, lid_at, lid_from, lid_from_shaped, lift_of, on_board, padded,
-    rom_marking, rom_marking_face, seats, shelf_cart, shelf_cart_at, shelf_cart_shaped, slide_of,
-    socket_face, socket_face_text, update_cart_face, Placed, Seats, BOARD_H, BOARD_W, BOARD_Y,
-    CHIP_H, CHIP_TIP, CHIP_U, CHIP_V, CHIP_W, FINGERS, FINGER_H, FINGER_Y, GBA_SEATS, HOP_LIFT,
-    LID_TURN, ROM_H, ROM_W, ROM_X, ROM_Y, SHADOW_H, SHADOW_W, SLIDE_SHARE, SLIDE_UP, SOCKET_H,
-    SOCKET_U, SOCKET_V, SOCKET_W, TURN_PAD,
+    board_in, board_x, chip_face, chip_face_text, chip_shadow_face, gb_chip_face, gb_socket_face,
+    grown, lid_at, lid_from, lid_from_shaped, lift_of, padded, rom_marking, rom_marking_face,
+    seats, shelf_cart, shelf_cart_at, shelf_cart_shaped, slide_of, socket_face, socket_face_text,
+    update_cart_face, Placed, Seats, BOARD_H, BOARD_W, BOARD_Y, CHIP_H, CHIP_TIP, CHIP_U, CHIP_V,
+    CHIP_W, FINGERS, FINGER_H, FINGER_Y, GBA_SEATS, HOP_LIFT, LID_TURN, ROM_H, ROM_W, ROM_X, ROM_Y,
+    SHADOW_H, SHADOW_W, SLIDE_SHARE, SLIDE_UP, SOCKET_H, SOCKET_U, SOCKET_V, SOCKET_W, TURN_PAD,
 };
 pub use cart::{
     bare_face, cart_backing, cart_box, cart_face, cart_face_with, cart_interior, cart_shadow,
@@ -121,7 +120,7 @@ pub use plate::{
 pub use polaroids::{
     draw_album_chrome, photo_face, AlbumChrome, PhotoFace, Polaroids, DOT, LEGEND, PHOTO_H, PHOTO_W,
 };
-pub use power_menu::{heading_face, menu_detail_face, menu_face, PowerChoice, MENU_PAD};
+pub use power_menu::{menu_detail_face, menu_face, PowerChoice, MENU_PAD};
 pub use quick_menu::{
     add_legend, clock_legend_faces, core_button_legends, delete_legends, draw_menu_ground,
     fetch_choice_legends, fetch_legends, fetch_skip_legend, link_button_legends,
@@ -139,9 +138,8 @@ pub use shelf::{
     REPEAT_DELAY_MS,
 };
 pub use shell::{
-    gb_plastics, gb_table_shells, gba_plastics, gba_shell_for, indexed_shell,
-    lookup_order_is_exact_then_family_then_default, shell_for, shell_presets, table_keys, Finish,
-    Shell, DEFAULT_SHELL, DMG_SHELL, DUAL_MODE_SHELL, GB_CLEAR_SHELL,
+    gba_shell_for, indexed_shell, shell_for, shell_presets, Finish, Shell, DEFAULT_SHELL,
+    DMG_SHELL, DUAL_MODE_SHELL, GB_CLEAR_SHELL,
 };
 pub use shot_viewer::{
     grid_cell, grid_rows_shown, thumbnail, ShotMode, ShotViewer, GRID_COLS, GRID_GAP, MAX_ZOOM,

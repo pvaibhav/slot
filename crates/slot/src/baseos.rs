@@ -1,6 +1,19 @@
 use std::path::Path;
 
 const RELEASE: &str = "/etc/baseos-release";
+const IS_DSOS: &str = "IS_DSOS";
+
+pub fn is_dsos() -> bool {
+    is_dsos_flag(var(IS_DSOS).as_deref())
+}
+
+pub fn is_dsos_in(env: Option<String>, release: &Path) -> bool {
+    is_dsos_flag(var_in(IS_DSOS, env, release).as_deref())
+}
+
+pub fn is_dsos_flag(flag: Option<&str>) -> bool {
+    flag == Some("1")
+}
 
 pub fn var(key: &str) -> Option<String> {
     var_in(key, std::env::var(key).ok(), Path::new(RELEASE))

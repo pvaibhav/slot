@@ -28,10 +28,7 @@ pub const MEMORY_SAVE_RAM: c_uint = 0;
 pub const MEMORY_RTC: c_uint = 1;
 pub const JOYPAD_MASK: c_uint = 256;
 
-pub const NETPACKET_UNRELIABLE: i32 = 0;
 pub const NETPACKET_RELIABLE: i32 = 1 << 0;
-pub const NETPACKET_UNSEQUENCED: i32 = 1 << 1;
-pub const NETPACKET_FLUSH_HINT: i32 = 1 << 2;
 pub const NETPACKET_BROADCAST: u16 = 0xFFFF;
 
 #[repr(C)]
@@ -115,7 +112,6 @@ pub struct NetpacketCallback {
     pub protocol_version: *const c_char,
 }
 
-// SAFETY: besides function pointers, `protocol_version` points at a string literal in the
 unsafe impl Send for NetpacketCallback {}
 
 pub type EnvironmentFn = unsafe extern "C" fn(c_uint, *mut c_void) -> bool;

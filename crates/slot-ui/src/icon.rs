@@ -141,11 +141,7 @@ pub fn haloed_with(
 
 pub fn icon_face(icon: Icon, px: f32, colour: [u8; 3]) -> CartFace {
     let Some(r) = raster(icon, px) else {
-        return CartFace {
-            rgba: Vec::new(),
-            w: 0,
-            h: 0,
-        };
+        return CartFace::default();
     };
     haloed(&r.cov, r.w, r.h, colour)
 }
@@ -212,27 +208,10 @@ pub fn heart_face(scale: u32, colour: [u8; 3]) -> CartFace {
 
 pub fn badge_face(badge: Badge, px: f32, colour: [u8; 3]) -> CartFace {
     let Some(font) = symbols_font() else {
-        return CartFace {
-            rgba: Vec::new(),
-            w: 0,
-            h: 0,
-        };
+        return CartFace::default();
     };
-    let f = frame(font, px);
-    let (m, cov) = font.rasterize(badge.glyph(), px);
-    let x0 = m.xmin - f.left;
-    let y0 = f.top - (m.ymin + m.height as i32);
-    let mut out = vec![0u8; (f.w * f.h) as usize];
-    for gy in 0..m.height {
-        for gx in 0..m.width {
-            let (dx, dy) = (x0 + gx as i32, y0 + gy as i32);
-            if dx < 0 || dy < 0 || dx >= f.w as i32 || dy >= f.h as i32 {
-                continue;
-            }
-            out[(dy as u32 * f.w + dx as u32) as usize] = cov[gy * m.width + gx];
-        }
-    }
-    haloed(&out, f.w, f.h, colour)
+    let f = icon_frame(font, px);
+    haloed(&glyph_in(font, f, badge.glyph(), px), f.w, f.h, colour)
 }
 
 struct Raster {
@@ -262,38 +241,41 @@ fn raster(icon: Icon, px: f32) -> Option<Arc<Raster>> {
 
 fn rasterise(icon: Icon, px: f32) -> Option<Raster> {
     let font = symbols_font()?;
-    let f = frame(font, px);
-    let (m, cov) = font.rasterize(icon.glyph(), px);
-    let x0 = m.xmin - f.left;
-    let y0 = f.top - (m.ymin + m.height as i32);
-
-    let mut out = vec![0u8; (f.w * f.h) as usize];
-    for gy in 0..m.height {
-        for gx in 0..m.width {
-            let (dx, dy) = ((x0 + gx as i32) as u32, (y0 + gy as i32) as u32);
-            out[(dy * f.w + dx) as usize] = cov[gy * m.width + gx];
-        }
-    }
+    let f = icon_frame(font, px);
     Some(Raster {
-        cov: out,
+        cov: glyph_in(font, f, icon.glyph(), px),
         w: f.w,
         h: f.h,
     })
 }
 
-struct Frame {
-    w: u32,
-    h: u32,
+#[derive(Clone, Copy)]
+pub(crate) struct Frame {
+    pub w: u32,
+    pub h: u32,
     left: i32,
     top: i32,
 }
 
-fn frame(font: &Font, px: f32) -> Frame {
+fn icon_frame(font: &Font, px: f32) -> Frame {
+    frame(font, px, Icon::ALL.iter().map(|i| i.glyph()), true)
+}
+
+pub(crate) fn frame(
+    font: &Font,
+    px: f32,
+    glyphs: impl IntoIterator<Item = char>,
+    advance: bool,
+) -> Frame {
     let (mut left, mut right, mut top, mut bottom) = (i32::MAX, i32::MIN, i32::MIN, i32::MAX);
-    for icon in Icon::ALL {
-        let m = font.metrics(icon.glyph(), px);
+    for ch in glyphs {
+        let m = font.metrics(ch, px);
+        let ink_right = m.xmin + m.width as i32;
         left = left.min(m.xmin);
-        right = right.max((m.xmin + m.width as i32).max(m.advance_width.ceil() as i32));
+        right = right.max(match advance {
+            true => ink_right.max(m.advance_width.ceil() as i32),
+            false => ink_right,
+        });
         top = top.max(m.ymin + m.height as i32);
         bottom = bottom.min(m.ymin);
     }
@@ -303,6 +285,23 @@ fn frame(font: &Font, px: f32) -> Frame {
         left,
         top,
     }
+}
+
+pub(crate) fn glyph_in(font: &Font, f: Frame, ch: char, px: f32) -> Vec<u8> {
+    let (m, cov) = font.rasterize(ch, px);
+    let x0 = m.xmin - f.left;
+    let y0 = f.top - (m.ymin + m.height as i32);
+    let mut out = vec![0u8; (f.w * f.h) as usize];
+    for gy in 0..m.height {
+        for gx in 0..m.width {
+            let (dx, dy) = (x0 + gx as i32, y0 + gy as i32);
+            if dx < 0 || dy < 0 || dx >= f.w as i32 || dy >= f.h as i32 {
+                continue;
+            }
+            out[(dy as u32 * f.w + dx as u32) as usize] = cov[gy * m.width + gx];
+        }
+    }
+    out
 }
 
 pub fn warm_fonts() {

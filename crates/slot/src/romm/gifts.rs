@@ -66,6 +66,10 @@ impl Gifts {
         self.held.contains(&key(platform, stem))
     }
 
+    pub fn holds_on(&self, platform: Platform) -> bool {
+        self.held.iter().any(|(dir, _)| dir == platform.dir_name())
+    }
+
     pub fn retain_games(&mut self, root: &Path, carts: &[Cart]) {
         self.sync(root);
         let before = self.held.len();

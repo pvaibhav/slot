@@ -39,14 +39,7 @@ pub fn target_dir(slug: &str) -> Option<Platform> {
 }
 
 pub fn free_space(path: &Path) -> u64 {
-    let Ok(c_path) = std::ffi::CString::new(path.as_os_str().as_encoded_bytes()) else {
-        return 0;
-    };
-    let mut stat: libc::statvfs = unsafe { std::mem::zeroed() };
-    if unsafe { libc::statvfs(c_path.as_ptr(), &mut stat) } != 0 {
-        return 0;
-    }
-    (stat.f_bavail as u64).saturating_mul(stat.f_frsize as u64)
+    crate::server::space(path).1
 }
 
 pub fn sweep(root: &Path) {

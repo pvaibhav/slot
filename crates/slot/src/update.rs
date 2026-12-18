@@ -218,7 +218,7 @@ fn system_path(name: &str) -> Result<Option<PathBuf>, UpdateFail> {
 }
 
 pub fn clock_is_wrong(now_unix: u64) -> bool {
-    build_day().is_some_and(|day| now_unix < day * 86_400)
+    build_day().is_some_and(|day| now_unix < day * slot_store::DAY as u64)
 }
 
 fn build_day() -> Option<u64> {
@@ -226,13 +226,7 @@ fn build_day() -> Option<u64> {
         .split('-')
         .map(|p| p.parse::<i64>().ok());
     let (y, m, d) = (it.next()??, it.next()??, it.next()??);
-    let y = if m <= 2 { y - 1 } else { y };
-    let era = y.div_euclid(400);
-    let yoe = y - era * 400;
-    let mp = (m + 9) % 12;
-    let doy = (153 * mp + 2) / 5 + d - 1;
-    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
-    u64::try_from(era * 146_097 + doe - 719_468).ok()
+    u64::try_from(slot_store::days_from_civil(y, m, d)).ok()
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -692,7 +686,7 @@ fn run(root: &Path, job: &UpdateJob, ticket: &Ticket, tx: &Sender<UpdateEvent>) 
                 ),
                 Kind::BaseOs => install_baseos_with(
                     root,
-                    free_space(root),
+                    crate::server::space(root).1,
                     &mut |url, out| {
                         fetch_ranged(
                             &mut |from, to| {
@@ -733,18 +727,6 @@ fn baseos_status() -> Option<String> {
 #[cfg(not(feature = "device"))]
 fn baseos_status() -> Option<String> {
     None
-}
-
-fn free_space(root: &Path) -> u64 {
-    use std::os::unix::ffi::OsStrExt;
-    let Ok(path) = std::ffi::CString::new(root.as_os_str().as_bytes()) else {
-        return 0;
-    };
-    let mut st: libc::statvfs = unsafe { std::mem::zeroed() };
-    match unsafe { libc::statvfs(path.as_ptr(), &mut st) } {
-        0 => (st.f_bavail as u64).saturating_mul(st.f_frsize as u64),
-        _ => 0,
-    }
 }
 
 #[cfg(not(feature = "device"))]

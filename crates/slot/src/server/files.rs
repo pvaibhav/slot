@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use serde_json::json;
 
 use super::paths::{card_name, is_hidden, resolve, Refused};
-use super::{Body, Reply, Request};
+use super::{drain, ok, refused, take_body, Body, Reply, Request};
 
 const RESOURCES: [(&str, &str); 7] = [
     ("roms", "Games"),
@@ -121,14 +121,6 @@ pub fn fs(root: &Path, req: Request) -> Reply {
     )
 }
 
-fn refused(r: Refused) -> Reply {
-    Reply::error(r.status, &r.message)
-}
-
-fn ok() -> Reply {
-    Reply::json(json!({ "ok": true }))
-}
-
 fn volumes(root: &Path) -> Reply {
     let (total, free) = space(root);
     Reply::json(json!({
@@ -136,9 +128,8 @@ fn volumes(root: &Path) -> Reply {
     }))
 }
 
-fn space(root: &Path) -> (u64, u64) {
-    use std::os::unix::ffi::OsStrExt;
-    let Ok(path) = std::ffi::CString::new(root.as_os_str().as_bytes()) else {
+pub fn space(root: &Path) -> (u64, u64) {
+    let Ok(path) = std::ffi::CString::new(root.as_os_str().as_encoded_bytes()) else {
         return (0, 0);
     };
     let mut st: libc::statvfs = unsafe { std::mem::zeroed() };
@@ -146,7 +137,10 @@ fn space(root: &Path) -> (u64, u64) {
         return (0, 0);
     }
     let unit = st.f_frsize as u64;
-    (st.f_blocks as u64 * unit, st.f_bavail as u64 * unit)
+    (
+        (st.f_blocks as u64).saturating_mul(unit),
+        (st.f_bavail as u64).saturating_mul(unit),
+    )
 }
 
 fn target_path(root: &Path, segs: &[String]) -> Result<PathBuf, Refused> {
@@ -200,10 +194,10 @@ fn serve(root: &Path, mut req: Request, t: Target) -> Reply {
                 return Reply::error(400, "path required");
             }
             if segs.len() == 1 && path.is_dir() {
-                let _ = io::copy(&mut req.body, &mut io::sink());
+                drain(&mut req);
                 return Reply::error(403, "top-level folders can't be renamed or moved");
             }
-            let body = std::mem::replace(&mut req.body, Body::from_bytes(Vec::new()));
+            let body = take_body(&mut req);
             patch(root, &t, &path, body)
         }
         _ => Reply::error(405, "method not allowed"),
@@ -439,7 +433,7 @@ fn post_as(req: &mut Request, root: &Path, dir: &[String], save_as: Option<&str>
         Ok(names) if names.is_empty() => Reply::error(400, "no file in upload"),
         Ok(names) => Reply::json(json!({ "ok": true, "files": names })),
         Err(Failure::Refused(r)) => {
-            let _ = io::copy(&mut req.body, &mut io::sink());
+            drain(req);
             refused(r)
         }
         Err(Failure::Io) => Reply::error(500, "upload failed"),

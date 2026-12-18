@@ -29,11 +29,7 @@ const TITLE_LINE_PX: f32 = 24.0;
 const TITLE_LINE_MIN_PX: f32 = 14.0;
 const TITLE_LINE_MAX_W: f32 = 560.0;
 
-pub struct UndoFace {
-    pub rgba: Vec<u8>,
-    pub w: u32,
-    pub h: u32,
-}
+pub type UndoFace = crate::cart::CartFace;
 
 #[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Hint {
@@ -56,11 +52,7 @@ pub fn cap_width(key: &str) -> u32 {
         return CAP;
     };
     let layout = text::fit(font, key, CAP_MAX_W, 1, KEY_PX, KEY_PX);
-    let ink = layout
-        .lines
-        .iter()
-        .map(|l| text::line_width(font, l, layout.px, layout.tracking))
-        .fold(0.0, f32::max);
+    let ink = layout.width(font);
     CAP.max(ink.ceil() as u32 + 2 * CAP_PAD)
 }
 
@@ -87,13 +79,7 @@ pub fn hint_coloured(key: &str, label: &str, ink: [u8; 3]) -> UndoFace {
     }
     blit(&mut rgba, w, &cap, cap_w, CAP, 0, (HINT_H - CAP) / 2);
 
-    let text_w = band_width(label);
-    let mut band = vec![0u8; (text_w * HINT_H * 4) as usize];
-    if let Some(font) = text::label_font() {
-        let layout = text::fit(font, label, text_w as f32, 1, LABEL_PX, LABEL_MIN_PX);
-        text::draw_centred(&mut band, text_w, HINT_H, &layout, ink);
-    }
-    blit(&mut rgba, w, &band, text_w, HINT_H, cap_w + CAP_GAP, 0);
+    draw_band(&mut rgba, w, label, ink, cap_w + CAP_GAP);
 
     UndoFace { rgba, w, h: HINT_H }
 }
@@ -137,6 +123,16 @@ pub fn hint_quad(x: f32, y: f32, w: f32, face: Option<TexId>) -> Draw {
     }
 }
 
+fn draw_band(rgba: &mut [u8], w: u32, label: &str, ink: [u8; 3], x: u32) {
+    let text_w = band_width(label);
+    let mut band = vec![0u8; (text_w * HINT_H * 4) as usize];
+    if let Some(font) = text::label_font() {
+        let layout = text::fit(font, label, text_w as f32, 1, LABEL_PX, LABEL_MIN_PX);
+        text::draw_centred(&mut band, text_w, HINT_H, &layout, ink);
+    }
+    blit(rgba, w, &band, text_w, HINT_H, x, 0);
+}
+
 fn band_width(label: &str) -> u32 {
     capped_width(label, LABEL_MAX_W)
 }
@@ -146,21 +142,13 @@ fn capped_width(label: &str, max_w: f32) -> u32 {
         return max_w as u32;
     };
     let layout = text::fit(font, label, max_w, 1, LABEL_PX, LABEL_MIN_PX);
-    let ink = layout
-        .lines
-        .iter()
-        .map(|l| text::line_width(font, l, layout.px, layout.tracking))
-        .fold(0.0, f32::max);
+    let ink = layout.width(font);
     (ink.ceil() as u32).clamp(1, max_w as u32)
 }
 
 pub fn title_line_face(text: &str) -> UndoFace {
     let Some(font) = text::label_font() else {
-        return UndoFace {
-            rgba: Vec::new(),
-            w: 0,
-            h: 0,
-        };
+        return UndoFace::default();
     };
     let layout = text::fit(
         font,
@@ -170,11 +158,7 @@ pub fn title_line_face(text: &str) -> UndoFace {
         TITLE_LINE_PX,
         TITLE_LINE_MIN_PX,
     );
-    let ink = layout
-        .lines
-        .iter()
-        .map(|l| text::line_width(font, l, layout.px, layout.tracking))
-        .fold(0.0, f32::max);
+    let ink = layout.width(font);
     let w = (ink.ceil() as u32).clamp(1, TITLE_LINE_MAX_W as u32);
     let mut rgba = vec![0u8; (w * TITLE_LINE_H * 4) as usize];
     text::draw_centred(&mut rgba, w, TITLE_LINE_H, &layout, [0xff, 0xff, 0xff]);
@@ -233,21 +217,7 @@ pub fn arrows_hint_coloured(label: &str, ink: [u8; 3]) -> UndoFace {
             (HINT_H - CAP) / 2,
         );
     }
-    let text_w = band_width(label);
-    let mut band = vec![0u8; (text_w * HINT_H * 4) as usize];
-    if let Some(font) = text::label_font() {
-        let layout = text::fit(font, label, text_w as f32, 1, LABEL_PX, LABEL_MIN_PX);
-        text::draw_centred(&mut band, text_w, HINT_H, &layout, ink);
-    }
-    blit(
-        &mut rgba,
-        w,
-        &band,
-        text_w,
-        HINT_H,
-        2 * CAP + ARROW_GAP + CAP_GAP,
-        0,
-    );
+    draw_band(&mut rgba, w, label, ink, 2 * CAP + ARROW_GAP + CAP_GAP);
     UndoFace { rgba, w, h: HINT_H }
 }
 
@@ -298,13 +268,7 @@ pub fn pad_hint_face(label: &str) -> UndoFace {
         0,
         (HINT_H - CAP) / 2,
     );
-    let text_w = band_width(label);
-    let mut band = vec![0u8; (text_w * HINT_H * 4) as usize];
-    if let Some(font) = text::label_font() {
-        let layout = text::fit(font, label, text_w as f32, 1, LABEL_PX, LABEL_MIN_PX);
-        text::draw_centred(&mut band, text_w, HINT_H, &layout, INK);
-    }
-    blit(&mut rgba, w, &band, text_w, HINT_H, CAP + CAP_GAP, 0);
+    draw_band(&mut rgba, w, label, INK, CAP + CAP_GAP);
     UndoFace { rgba, w, h: HINT_H }
 }
 

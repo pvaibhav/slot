@@ -4,9 +4,9 @@ use std::path::Path;
 use serde_json::{json, Value};
 use slot_store::{is_stamp, Cart, Core, StateRing};
 
-use super::games::{at, ok, refused};
+use super::games::at;
 use super::paths::Refused;
-use super::{Reply, Request};
+use super::{ok, refused, Reply, Request};
 
 const RESUME: &str = "resume";
 

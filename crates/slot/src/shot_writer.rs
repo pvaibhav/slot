@@ -1,5 +1,5 @@
 use std::collections::{HashSet, VecDeque};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::{Arc, Condvar, Mutex};
 use std::thread;
 
@@ -170,19 +170,12 @@ fn run(job: &Job, card_writes: &CardWrites) -> bool {
 }
 
 fn write(shot: &Shot, card_writes: &CardWrites) -> bool {
-    let written = encode(shot).and_then(|png| store(&shot.path, &png));
+    let written = encode(shot).and_then(|png| atomic_write(&shot.path, &png));
     if let Err(e) = &written {
         eprintln!("slot: screenshot: {}: {e}", shot.path.display());
     }
     card_writes.wrote("screenshot", &written);
     written.is_ok()
-}
-
-fn store(path: &Path, png: &[u8]) -> std::io::Result<()> {
-    if let Some(dir) = path.parent() {
-        std::fs::create_dir_all(dir)?;
-    }
-    atomic_write(path, png)
 }
 
 fn encode(shot: &Shot) -> std::io::Result<Vec<u8>> {

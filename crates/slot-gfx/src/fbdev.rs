@@ -172,7 +172,7 @@ impl FbdevSurface {
 
     fn open(hint: (u32, u32)) -> Result<Self, GfxError> {
         let egl = Egl::load()?;
-        let gles = open("libGLESv2.so.2").or_else(|_| open("libGLESv2.so"))?;
+        let gles = open_gles()?;
         unsafe {
             let (display, config) = egl_config(&egl)?;
             let mut window = Box::new(FbdevWindow {
@@ -212,35 +212,45 @@ impl FbdevSurface {
     }
 }
 
-pub(crate) unsafe fn egl_config(egl: &Egl) -> Result<(Ptr, Ptr), GfxError> {
-    let display = (egl.get_display)(std::ptr::null_mut());
-    if display.is_null() {
-        return Err(egl.fail("eglGetDisplay"));
-    }
+pub(crate) const CONFIG_ATTRS: [i32; 13] = [
+    EGL_SURFACE_TYPE,
+    EGL_WINDOW_BIT,
+    EGL_RED_SIZE,
+    8,
+    EGL_GREEN_SIZE,
+    8,
+    EGL_BLUE_SIZE,
+    8,
+    EGL_ALPHA_SIZE,
+    0,
+    EGL_RENDERABLE_TYPE,
+    EGL_OPENGL_ES2_BIT,
+    EGL_NONE,
+];
+
+pub(crate) fn open_gles() -> Result<Library, GfxError> {
+    open("libGLESv2.so.2").or_else(|_| open("libGLESv2.so"))
+}
+
+pub(crate) unsafe fn egl_init(egl: &Egl, display: Ptr) -> Result<(), GfxError> {
     if (egl.initialize)(display, std::ptr::null_mut(), std::ptr::null_mut()) == 0 {
         return Err(egl.fail("eglInitialize"));
     }
     if (egl.bind_api)(EGL_OPENGL_ES_API) == 0 {
         return Err(egl.fail("eglBindAPI"));
     }
-    let attrs = [
-        EGL_SURFACE_TYPE,
-        EGL_WINDOW_BIT,
-        EGL_RED_SIZE,
-        8,
-        EGL_GREEN_SIZE,
-        8,
-        EGL_BLUE_SIZE,
-        8,
-        EGL_ALPHA_SIZE,
-        0,
-        EGL_RENDERABLE_TYPE,
-        EGL_OPENGL_ES2_BIT,
-        EGL_NONE,
-    ];
+    Ok(())
+}
+
+pub(crate) unsafe fn egl_config(egl: &Egl) -> Result<(Ptr, Ptr), GfxError> {
+    let display = (egl.get_display)(std::ptr::null_mut());
+    if display.is_null() {
+        return Err(egl.fail("eglGetDisplay"));
+    }
+    egl_init(egl, display)?;
     let mut config: Ptr = std::ptr::null_mut();
     let mut found = 0;
-    if (egl.choose_config)(display, attrs.as_ptr(), &mut config, 1, &mut found) == 0 {
+    if (egl.choose_config)(display, CONFIG_ATTRS.as_ptr(), &mut config, 1, &mut found) == 0 {
         return Err(egl.fail("eglChooseConfig"));
     }
     if found == 0 {

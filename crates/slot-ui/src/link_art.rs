@@ -2,13 +2,13 @@ use slot_gfx::{OUT_H, OUT_W};
 
 use crate::art::render_svg;
 use crate::bitmaps;
+use crate::board::bitmap_face;
 use crate::cart::CartFace;
 
 pub const PORT_W: u32 = bitmaps::PORT_W;
 pub const PORT_H: u32 = bitmaps::PORT_H;
 pub const PORT_Y: f32 = (OUT_H - PORT_H) as f32;
-pub const PLUG_W: u32 = 92;
-pub const PLUG_H: u32 = 244;
+pub use crate::bitmaps::{PLUG_H, PLUG_W};
 pub const PLUG_TIP_X: f32 = 46.0;
 pub const ADAPTER_W: u32 = bitmaps::ADAPTER_W;
 pub const ADAPTER_H: u32 = bitmaps::ADAPTER_H;
@@ -72,14 +72,6 @@ pub fn link_art() -> LinkArt {
         ),
         arrow_left: svg_face(&arrow_svg("M14 2 L2 11 L14 20 Z"), ARROW_W, ARROW_H),
         arrow_right: svg_face(&arrow_svg("M2 2 L14 11 L2 20 Z"), ARROW_W, ARROW_H),
-    }
-}
-
-fn bitmap_face(rgba: &[u8], w: u32, h: u32) -> CartFace {
-    CartFace {
-        rgba: rgba.to_vec(),
-        w,
-        h,
     }
 }
 

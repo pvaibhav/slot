@@ -10,8 +10,7 @@ use crate::silhouette::GbShell;
 use crate::slot_chrome::ease;
 use crate::text;
 
-pub const BOARD_W: u32 = CART_W;
-pub const BOARD_H: u32 = CART_H;
+pub use crate::bitmaps::{BOARD_H, BOARD_W, CHIP_H, CHIP_W, SOCKET_H, SOCKET_W};
 
 /// The black ROM chip on `assets/board.png`: x 61..132, y 48..138.
 pub const ROM_X: u32 = 61;
@@ -159,7 +158,7 @@ fn over(dst: &mut CartFace, src: &CartFace, x: u32, y: u32) {
     }
 }
 
-fn bitmap_face(rgba: &[u8], w: u32, h: u32) -> CartFace {
+pub(crate) fn bitmap_face(rgba: &[u8], w: u32, h: u32) -> CartFace {
     CartFace {
         rgba: rgba.to_vec(),
         w,
@@ -229,13 +228,9 @@ pub const FINGER_H: f32 = 28.0;
 
 pub const SOCKET_U: [f32; 2] = [99.5, 171.5];
 pub const SOCKET_V: f32 = 59.1;
-pub const SOCKET_W: u32 = 64;
-pub const SOCKET_H: u32 = 46;
 
 pub const CHIP_U: [f32; 2] = [101.0, 173.0];
 pub const CHIP_V: f32 = 60.6;
-pub const CHIP_W: u32 = 59;
-pub const CHIP_H: u32 = 41;
 
 pub const SHADOW_W: u32 = 66;
 pub const SHADOW_H: u32 = 12;
@@ -444,17 +439,6 @@ pub fn lid_from(canvas: Canvas, shelf: Placed, progress: f32) -> (Placed, f32) {
 const UNITS_W: f32 = 240.0;
 const UNITS_H: f32 = 135.0;
 
-pub fn on_board(board: Placed, u: f32, v: f32) -> (f32, f32) {
-    (
-        board.x + u * board.w / UNITS_W,
-        board.y + v * board.h / UNITS_H,
-    )
-}
-
-pub fn board_zoom(board: Placed) -> f32 {
-    board.w / BOARD_W as f32
-}
-
 pub fn grown(p: Placed, by: f32) -> Placed {
     Placed {
         x: p.x - by,
@@ -548,14 +532,13 @@ pub fn chip_shadow_face() -> CartFace {
 
 fn name_layout(name: &str, max_w: f32) -> Option<text::Layout> {
     let font = text::label_font()?;
-    let tracking = |px: f32| (px * 0.10).round();
     let mut px = NAME_PX;
-    while px > NAME_MIN_PX && text::line_width(font, name, px, tracking(px)) > max_w {
+    while px > NAME_MIN_PX && text::line_width(font, name, px, text::tracking_for(px)) > max_w {
         px -= 1.0;
     }
     Some(text::Layout {
         lines: vec![name.to_string()],
         px,
-        tracking: tracking(px),
+        tracking: text::tracking_for(px),
     })
 }

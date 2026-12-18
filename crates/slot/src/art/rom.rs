@@ -1,5 +1,7 @@
-use std::io::Read;
-use std::path::Path;
+use std::collections::HashMap;
+use std::io::{Read, Write};
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 
 use slot_store::Cart;
 
@@ -18,7 +20,26 @@ pub fn rom_crc(path: &Path) -> std::io::Result<u32> {
 
 const CRC_CACHE: &str = "Cache/art/crc.txt";
 
-static CRC_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+type Known = HashMap<String, (u64, u64, u32)>;
+
+static KNOWN: Mutex<Option<HashMap<PathBuf, Known>>> = Mutex::new(None);
+
+fn load(path: &Path) -> Known {
+    std::fs::read_to_string(path)
+        .unwrap_or_default()
+        .lines()
+        .filter_map(parse_line)
+        .collect()
+}
+
+fn with_known<T>(path: &Path, f: impl FnOnce(&mut Known) -> T) -> T {
+    let mut all = KNOWN.lock().unwrap_or_else(|e| e.into_inner());
+    let known = all
+        .get_or_insert_with(HashMap::new)
+        .entry(path.to_path_buf())
+        .or_insert_with(|| load(path));
+    f(known)
+}
 
 pub fn cached_crc(root: &Path, rom: &Path) -> std::io::Result<u32> {
     let meta = std::fs::metadata(rom)?;
@@ -34,30 +55,31 @@ pub fn cached_crc(root: &Path, rom: &Path) -> std::io::Result<u32> {
         .to_string_lossy()
         .into_owned();
     let path = root.join(CRC_CACHE);
-    {
-        let _held = CRC_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-        let text = std::fs::read_to_string(&path).unwrap_or_default();
-        if let Some(crc) = text.lines().find_map(|l| cached_line(l, &key, len, secs)) {
-            return Ok(crc);
-        }
+    let hit = with_known(&path, |k| {
+        k.get(&key)
+            .filter(|&&(l, s, _)| l == len && s == secs)
+            .map(|&(_, _, crc)| crc)
+    });
+    if let Some(crc) = hit {
+        return Ok(crc);
     }
     let crc = rom_crc(rom)?;
-    let _held = CRC_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-    let text = std::fs::read_to_string(&path).unwrap_or_default();
-    let mut out: String = text
-        .lines()
-        .filter(|l| l.split('\t').next() != Some(key.as_str()) && l.split('\t').count() == 4)
-        .map(|l| format!("{l}\n"))
-        .collect();
-    out.push_str(&format!("{key}\t{len}\t{secs}\t{crc:08x}\n"));
-    if let Some(dir) = path.parent() {
-        std::fs::create_dir_all(dir)?;
-    }
-    super::make::write_replacing(&path, out.as_bytes())?;
-    Ok(crc)
+    with_known(&path, |k| {
+        let line = format!("{key}\t{len}\t{secs}\t{crc:08x}\n");
+        if let Some(dir) = path.parent() {
+            std::fs::create_dir_all(dir)?;
+        }
+        std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(&path)?
+            .write_all(line.as_bytes())?;
+        k.insert(key, (len, secs, crc));
+        Ok(crc)
+    })
 }
 
-fn cached_line(line: &str, key: &str, len: u64, secs: u64) -> Option<u32> {
+fn parse_line(line: &str) -> Option<(String, (u64, u64, u32))> {
     let mut parts = line.split('\t');
     let (Some(k), Some(l), Some(s), Some(c), None) = (
         parts.next(),
@@ -68,10 +90,8 @@ fn cached_line(line: &str, key: &str, len: u64, secs: u64) -> Option<u32> {
     ) else {
         return None;
     };
-    if k != key || l.parse::<u64>().ok()? != len || s.parse::<u64>().ok()? != secs {
-        return None;
-    }
-    u32::from_str_radix(c, 16).ok()
+    let crc = u32::from_str_radix(c, 16).ok()?;
+    Some((k.to_string(), (l.parse().ok()?, s.parse().ok()?, crc)))
 }
 
 pub fn missing_art(root: &Path) -> Vec<Cart> {

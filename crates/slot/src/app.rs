@@ -917,20 +917,22 @@ fn shelves_of(carts: Vec<Cart>, collections: usize) -> Vec<(Rack, Shelf)> {
 
 const SHELF_FALLBACK_WALLPAPER: &str = "default";
 
+fn stem_is(file: &str, key: &str) -> bool {
+    file.rsplit_once('.')
+        .is_some_and(|(stem, _)| stem.eq_ignore_ascii_case(key))
+}
+
+fn by_name(a: &Cart, b: &Cart) -> std::cmp::Ordering {
+    (slot_store::sort_key(&a.stem), a.platform as u8)
+        .cmp(&(slot_store::sort_key(&b.stem), b.platform as u8))
+}
+
 fn wallpaper_of_rack(rack: Rack, files: &[String]) -> Option<String> {
     std::iter::once(rack)
         .chain(rack.platform().map(|p| Rack::Of(p.hardware())))
         .map(|rack| rack.key())
         .chain(std::iter::once(SHELF_FALLBACK_WALLPAPER.to_owned()))
-        .find_map(|key| {
-            files
-                .iter()
-                .find(|file| {
-                    file.rsplit_once('.')
-                        .is_some_and(|(stem, _)| stem.eq_ignore_ascii_case(&key))
-                })
-                .cloned()
-        })
+        .find_map(|key| files.iter().find(|file| stem_is(file, &key)).cloned())
 }
 
 const PLACEHOLDER_BEZEL: [f32; 4] = [50.0 / 255.0, 205.0 / 255.0, 50.0 / 255.0, 1.0];
@@ -1428,6 +1430,10 @@ impl App {
         self.shelf_mut().release_hold();
         self.play_held = None;
         self.shelf_at = to;
+        self.rename_shelf();
+    }
+
+    fn rename_shelf(&mut self) {
         self.shelf_platform = slot_ui::Printed::default();
         self.slot_letter = None;
         self.shelf_named = None;
@@ -2471,16 +2477,27 @@ impl App {
     }
 
     fn note_shelf(&mut self) {
+        self.mark_shelf();
+        self.persist_soon();
+    }
+
+    fn remember_shelf(&mut self) {
+        if self.mark_shelf() {
+            self.persist();
+        }
+    }
+
+    fn mark_shelf(&mut self) -> bool {
         self.note_collection();
         let Some(cart) = self.shelf().carts.get(self.shelf().index) else {
-            return self.persist_soon();
+            return false;
         };
         self.state.shelf_cart = Some(Recent {
             platform: cart.platform,
             stem: cart.stem.clone(),
         });
         self.state.shelf = Some(self.rack_key(self.shelves[self.shelf_at].0));
-        self.persist_soon();
+        true
     }
 
     fn note_collection(&mut self) {
@@ -2494,19 +2511,6 @@ impl App {
             Rack::Favorites => None,
             _ => return,
         };
-    }
-
-    fn remember_shelf(&mut self) {
-        self.note_collection();
-        let Some(cart) = self.shelf().carts.get(self.shelf().index) else {
-            return;
-        };
-        self.state.shelf_cart = Some(Recent {
-            platform: cart.platform,
-            stem: cart.stem.clone(),
-        });
-        self.state.shelf = Some(self.rack_key(self.shelves[self.shelf_at].0));
-        self.persist();
     }
 
     fn seat_of(&self, stem: &str, platform: Option<Platform>) -> Option<(usize, usize)> {
@@ -2874,10 +2878,7 @@ impl App {
             return;
         };
         let mut carts: Vec<Cart> = self.carts().cloned().collect();
-        carts.sort_by(|a, b| {
-            (slot_store::sort_key(&a.stem), a.platform as u8)
-                .cmp(&(slot_store::sort_key(&b.stem), b.platform as u8))
-        });
+        carts.sort_by(by_name);
         self.restock(at, carts);
     }
 
@@ -3132,10 +3133,7 @@ impl App {
         let name = &self.collections[i].name;
         self.collection_pngs
             .iter()
-            .find(|file| {
-                file.rsplit_once('.')
-                    .is_some_and(|(stem, _)| stem.eq_ignore_ascii_case(name))
-            })
+            .find(|file| stem_is(file, name))
             .map(|file| format!("Collections/{file}"))
     }
 
@@ -3158,13 +3156,12 @@ impl App {
             },
             _ => Vec::new(),
         };
-        names.extend(self.collection_pngs.iter().filter_map(|file| {
-            let (stem, _) = file.rsplit_once('.')?;
-            self.collections
+        names.extend(
+            self.collection_pngs
                 .iter()
-                .any(|c| c.name.eq_ignore_ascii_case(stem))
-                .then(|| format!("Collections/{file}"))
-        }));
+                .filter(|file| self.collections.iter().any(|c| stem_is(file, &c.name)))
+                .map(|file| format!("Collections/{file}")),
+        );
         names.sort();
         names.dedup();
         names
@@ -4082,24 +4079,14 @@ impl App {
         if !self.link_active() {
             return;
         }
-        let role = self
-            .link_client_id()
-            .map_or(self.last_role, LinkRow::from_client_id);
-        self.end_link();
-        self.hud.toast(Toast::BiosMismatch, self.now());
-        self.unplug(role);
+        self.end_link_with(Toast::BiosMismatch);
     }
 
     pub fn peer_ended(&mut self) {
         if !self.link_active() {
             return;
         }
-        let role = self
-            .link_client_id()
-            .map_or(self.last_role, LinkRow::from_client_id);
-        self.end_link();
-        self.hud.toast(Toast::PeerEnded, self.now());
-        self.unplug(role);
+        self.end_link_with(Toast::PeerEnded);
     }
 
     pub fn link_badge(&self) -> LinkBadge {
@@ -4871,18 +4858,6 @@ impl App {
     fn in_game_menu_input(&mut self, row: QuickRow, action: Action) {
         let hidden = self.in_game_hidden();
         let hidden = &hidden[..];
-        if row.binds() {
-            match action {
-                Action::GbaDown(Btn::A) => return self.start_capture(row),
-                Action::GbaDown(Btn::X) => return self.set_binding(row, None),
-                Action::GbaDown(Btn::Y) if !self.page_is_default(row) => {
-                    self.reset_prompt = Some(row);
-                    return;
-                }
-                Action::GbaDown(Btn::Left | Btn::Right) => return,
-                _ => {}
-            }
-        }
         self.in_game_menu = match action {
             Action::GbaDown(Btn::Up) => Some(row.up(hidden)),
             Action::GbaDown(Btn::Down) => Some(row.down(hidden)),
@@ -6004,10 +5979,7 @@ impl App {
             .filter(|c| self.state.is_favorite(c.platform, &c.stem))
             .cloned()
             .collect();
-        carts.sort_by(|a, b| {
-            (slot_store::sort_key(&a.stem), a.platform as u8)
-                .cmp(&(slot_store::sort_key(&b.stem), b.platform as u8))
-        });
+        carts.sort_by(by_name);
         let index = self.shelves[FAVORITES_AT].1.index;
         self.restock(FAVORITES_AT, carts);
         let shelf = &mut self.shelves[FAVORITES_AT].1;
@@ -6045,10 +6017,7 @@ impl App {
         self.restock_favorites();
         self.restock_all_games();
         if self.shelf_at != shelf_at {
-            self.shelf_platform = slot_ui::Printed::default();
-            self.slot_letter = None;
-            self.shelf_named = None;
-            self.name_pending = true;
+            self.rename_shelf();
         }
         self.persist();
     }
@@ -6065,10 +6034,7 @@ impl App {
         if self.shelf_at == RECENTS_AT && !shelf.carts.is_empty() {
             shelf.select(index.min(shelf.carts.len() - 1));
         } else {
-            self.shelf_platform = slot_ui::Printed::default();
-            self.slot_letter = None;
-            self.shelf_named = None;
-            self.name_pending = true;
+            self.rename_shelf();
         }
         self.persist();
     }
@@ -9210,11 +9176,15 @@ impl App {
     }
 
     fn end_link_from_menu(&mut self) {
+        self.end_link_with(Toast::LinkEnded);
+    }
+
+    fn end_link_with(&mut self, toast: Toast) {
         let role = self
             .link_client_id()
             .map_or(self.last_role, LinkRow::from_client_id);
         self.end_link();
-        self.hud.toast(Toast::LinkEnded, self.now());
+        self.hud.toast(toast, self.now());
         self.unplug(role);
     }
 
@@ -11612,10 +11582,7 @@ impl App {
         if self.shelf().carts.is_empty() {
             self.shelf_at = self.fallback_shelf();
         }
-        self.shelf_platform = slot_ui::Printed::default();
-        self.slot_letter = None;
-        self.shelf_named = None;
-        self.name_pending = true;
+        self.rename_shelf();
         self.core_stale = true;
         self.rescanned = true;
     }
@@ -11735,36 +11702,32 @@ impl App {
             return;
         };
         let at = crate::networks::selected(&rows, pick);
-        let n = rows.len();
-        let to = match action {
-            Action::GbaDown(Btn::Up) if n > 0 => (at + n - 1) % n,
-            Action::GbaDown(Btn::Down) if n > 0 => (at + 1) % n,
-            Action::GbaDown(Btn::A) => {
-                if let Some(row) = rows.get(at).cloned() {
-                    self.pick_network(row);
-                }
-                return;
-            }
-            Action::GbaDown(Btn::B) | Action::QuickMenu => {
-                self.phase = Phase::QuickMenu {
-                    row: QuickRow::Networks,
-                };
-                return;
-            }
-            _ => return,
+        let back = Phase::QuickMenu {
+            row: QuickRow::Networks,
         };
-        self.phase = Phase::Networks {
-            pick: crate::networks::NetPick::of(&rows[to]),
-        };
+        self.net_list_input(action, rows, at, back, |pick| Phase::Networks { pick });
     }
 
     fn network_scan_input(&mut self, action: Action) {
-        use crate::networks::NetPick;
         let rows = crate::networks::scan_rows(self.wifi());
         let Phase::NetworkScan { pick } = &self.phase else {
             return;
         };
         let at = crate::networks::selected(&rows, pick);
+        let back = Phase::Networks {
+            pick: crate::networks::NetPick::Scan,
+        };
+        self.net_list_input(action, rows, at, back, |pick| Phase::NetworkScan { pick });
+    }
+
+    fn net_list_input(
+        &mut self,
+        action: Action,
+        rows: Vec<crate::networks::NetRow>,
+        at: usize,
+        back: Phase,
+        wrap: fn(crate::networks::NetPick) -> Phase,
+    ) {
         let n = rows.len();
         let to = match action {
             Action::GbaDown(Btn::Up) if n > 0 => (at + n - 1) % n,
@@ -11776,16 +11739,12 @@ impl App {
                 return;
             }
             Action::GbaDown(Btn::B) | Action::QuickMenu => {
-                self.phase = Phase::Networks {
-                    pick: NetPick::Scan,
-                };
+                self.phase = back;
                 return;
             }
             _ => return,
         };
-        self.phase = Phase::NetworkScan {
-            pick: NetPick::of(&rows[to]),
-        };
+        self.phase = wrap(crate::networks::NetPick::of(&rows[to]));
     }
 
     fn pick_network(&mut self, row: crate::networks::NetRow) {
@@ -11836,7 +11795,11 @@ impl App {
 
     fn save_romm(&self) {
         if let Some(root) = &self.root {
-            let _ = self.romm.save(root);
+            let written = self.romm.save(root);
+            if let Err(e) = &written {
+                eprintln!("slot: romm.conf: {e}");
+            }
+            self.card_writes.wrote("romm.conf", &written);
         }
     }
 
@@ -11988,6 +11951,10 @@ impl App {
 
     pub fn gift_held(&self, platform: Platform, stem: &str) -> bool {
         self.gifts.holds(platform, stem)
+    }
+
+    pub fn gifts_on(&self, platform: Platform) -> bool {
+        self.gifts.holds_on(platform)
     }
 
     pub fn gift_wants(&self) -> Vec<(usize, (Platform, String))> {

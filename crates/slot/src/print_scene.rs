@@ -2,6 +2,7 @@ use std::sync::mpsc::{self, Receiver, TryRecvError};
 use std::thread;
 
 use crate::app::shift_down;
+use crate::editing::{ease_in, ease_out};
 use slot_gfx::{paper_flap_shows, Canvas, Compositor, Draw, GfxError, TexId, OUT_H, OUT_W};
 use slot_input::Millis;
 use slot_ui::{
@@ -90,14 +91,6 @@ fn lerp(a: f32, b: f32, t: f32) -> f32 {
     a + (b - a) * t
 }
 
-fn eout(t: f32) -> f32 {
-    1.0 - (1.0 - t).powi(3)
-}
-
-fn ein(t: f32) -> f32 {
-    t * t * t
-}
-
 fn ratio(a: Millis, b: Millis) -> f32 {
     a as f32 / b as f32
 }
@@ -169,7 +162,7 @@ fn opening(t: Millis) -> PrintFrame {
             ..up
         },
         t if t < LAMP_AT => PrintFrame {
-            printer_y: OFF_Y * (1.0 - eout(ratio(t - RISE_AT, RISE))),
+            printer_y: OFF_Y * (1.0 - ease_out(ratio(t - RISE_AT, RISE))),
             lamp_on: false,
             ..up
         },
@@ -194,7 +187,7 @@ fn opening(t: Millis) -> PrintFrame {
             ..up
         },
         t if t < REST_AT => {
-            let e = eout(ratio(t - RETURN_AT, RETURN));
+            let e = ease_out(ratio(t - RETURN_AT, RETURN));
             front(resting(lerp(BELOW, REST_Y, e), lerp(16.0, 9.0, e)))
         }
         _ => front(resting(REST_Y, 9.0)),
@@ -222,7 +215,7 @@ fn cleared(base: &PrintFrame, paper: Paper, a: f32) -> Paper {
         false => y + BELOW - REST_Y,
     };
     Paper {
-        pivot: (paper.pivot.0, lerp(y, to, ein(a))),
+        pivot: (paper.pivot.0, lerp(y, to, ease_in(a))),
         ..paper
     }
 }
@@ -254,7 +247,7 @@ fn closing(base: &PrintFrame, a: Millis) -> PrintFrame {
     if a < DROP {
         let y = base.printer_y;
         return PrintFrame {
-            printer_y: lerp(y, OFF_Y, ein(ratio(a, DROP))),
+            printer_y: lerp(y, OFF_Y, ease_in(ratio(a, DROP))),
             ..gone
         };
     }

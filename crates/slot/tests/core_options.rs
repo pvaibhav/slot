@@ -227,10 +227,11 @@ fn only_a_cart_without_the_colour_flag_is_game_boy_only() {
         std::fs::write(&p, bytes).unwrap();
         p
     };
-    assert!(slot::core::dmg_only(&rom("dmg.gb", 0x00)));
-    assert!(!slot::core::dmg_only(&rom("dual.gbc", 0x80)));
-    assert!(!slot::core::dmg_only(&rom("cgb.gbc", 0xC0)));
-    assert!(!slot::core::dmg_only(&d.path().join("missing.gb")));
+    assert!(slot_store::gb::is_dmg_only(&rom("dmg.gb", 0x00)));
+    assert!(slot_store::gb::is_dmg_only(&rom("odd.gb", 0x84)));
+    assert!(!slot_store::gb::is_dmg_only(&rom("dual.gbc", 0x80)));
+    assert!(!slot_store::gb::is_dmg_only(&rom("cgb.gbc", 0xC0)));
+    assert!(!slot_store::gb::is_dmg_only(&d.path().join("missing.gb")));
 }
 
 #[test]

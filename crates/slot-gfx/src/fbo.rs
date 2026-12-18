@@ -216,9 +216,7 @@ impl Compositor {
         {
             let [x, y, pw, ph] = self.game.picture_out();
             let [sx, sy] = self.game.fbo_scale();
-            let [ox, oy] = self.game.origin();
-            let top = self.size.1 as f32 - oy - sy * OUT_H as f32;
-            let px = [ox + x * sx, top + y * sy, pw * sx, ph * sy];
+            let px = [x * sx, y * sy, pw * sx, ph * sy];
             self.overlay_pass
                 .draw_tile(tex, (w, h), px, self.size, &self.quad);
         }
@@ -317,10 +315,6 @@ impl Compositor {
         self.game.set_bottom(px);
     }
 
-    pub fn set_game_fills_frame(&mut self, on: bool) {
-        self.game.set_fills_frame(on);
-    }
-
     pub fn set_game_source_rect(&mut self, rect: [f32; 4]) {
         self.game.set_source_rect(rect);
     }
@@ -338,27 +332,7 @@ impl Compositor {
     }
 
     pub fn read_frame(&self) -> Vec<u8> {
-        let (w, h) = self.size;
-        let stride = w as usize * 4;
-        let mut buf = vec![0u8; stride * h as usize];
-        unsafe {
-            gl::BindFramebuffer(gl::FRAMEBUFFER, self.fbo);
-            gl::PixelStorei(gl::PACK_ALIGNMENT, 1);
-            gl::ReadPixels(
-                0,
-                0,
-                w as i32,
-                h as i32,
-                gl::RGBA,
-                gl::UNSIGNED_BYTE,
-                buf.as_mut_ptr() as *mut std::ffi::c_void,
-            );
-        }
-        let mut top_down = Vec::with_capacity(buf.len());
-        for row in buf.chunks_exact(stride).rev() {
-            top_down.extend_from_slice(row);
-        }
-        top_down
+        read_rgba(self.fbo, self.size)
     }
 
     pub fn read_window(&mut self, window: (u32, u32)) -> Vec<u8> {
@@ -377,25 +351,13 @@ impl Compositor {
             );
         }
         self.output(window, fbo);
-        let stride = w as usize * 4;
-        let mut buf = vec![0u8; stride * h as usize];
+        let rgba = read_rgba(fbo, window);
         unsafe {
-            gl::BindFramebuffer(gl::FRAMEBUFFER, fbo);
-            gl::PixelStorei(gl::PACK_ALIGNMENT, 1);
-            gl::ReadPixels(
-                0,
-                0,
-                w as i32,
-                h as i32,
-                gl::RGBA,
-                gl::UNSIGNED_BYTE,
-                buf.as_mut_ptr() as *mut std::ffi::c_void,
-            );
             gl::BindFramebuffer(gl::FRAMEBUFFER, 0);
             gl::DeleteFramebuffers(1, &fbo);
             gl::DeleteTextures(1, &tex);
         }
-        buf.chunks_exact(stride).rev().flatten().copied().collect()
+        rgba
     }
 
     pub fn begin_frame(&mut self) {
@@ -457,6 +419,25 @@ impl Compositor {
         }
         self.quad.draw();
     }
+}
+
+fn read_rgba(fbo: gl::types::GLuint, (w, h): (u32, u32)) -> Vec<u8> {
+    let stride = w as usize * 4;
+    let mut buf = vec![0u8; stride * h as usize];
+    unsafe {
+        gl::BindFramebuffer(gl::FRAMEBUFFER, fbo);
+        gl::PixelStorei(gl::PACK_ALIGNMENT, 1);
+        gl::ReadPixels(
+            0,
+            0,
+            w as i32,
+            h as i32,
+            gl::RGBA,
+            gl::UNSIGNED_BYTE,
+            buf.as_mut_ptr() as *mut std::ffi::c_void,
+        );
+    }
+    buf.chunks_exact(stride).rev().flatten().copied().collect()
 }
 
 fn frame_size_for(window: (u32, u32)) -> (u32, u32) {

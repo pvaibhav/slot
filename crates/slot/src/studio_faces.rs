@@ -2,11 +2,11 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::mpsc::{channel, Receiver, Sender};
 
-use slot_store::{Cart, Outline, ShellChoice, ShellFinish};
+use slot_store::{Cart, Outline, ShellChoice};
 use slot_ui::house_label::{pale_for, Label};
 use slot_ui::{
     bare_face, cart_backing, cart_face_with, cart_interior, cover, gb_shell_of, label_size,
-    shell_for, shell_presets, shows_interior, CartFace, Finish,
+    shell_for, shell_presets, shows_interior, CartFace,
 };
 
 use crate::studio::LabelKind;
@@ -204,11 +204,7 @@ fn shell_of(preset: slot_ui::Shell) -> ShellChoice {
     ShellChoice {
         outline: Outline::Auto,
         colour: preset.colour,
-        finish: match preset.finish {
-            Finish::Solid => ShellFinish::Solid,
-            Finish::Translucent => ShellFinish::Clear,
-            Finish::Glitter => ShellFinish::Glitter,
-        },
+        finish: preset.finish.stored(),
     }
 }
 

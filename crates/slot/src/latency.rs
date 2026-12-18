@@ -15,9 +15,8 @@ static BITS: AtomicU16 = AtomicU16::new(0);
 fn on() -> bool {
     static ON: OnceLock<bool> = OnceLock::new();
     *ON.get_or_init(|| {
-        let card = std::env::var_os("SLOT_ROOT").unwrap_or_else(|| "/mnt/sdcard".into());
         std::env::var_os(TRACE_VAR).is_some_and(|v| v != "0")
-            || std::path::Path::new(&card).join(FLAG_FILE).is_file()
+            || crate::root::card_root().join(FLAG_FILE).is_file()
     })
 }
 

@@ -1,8 +1,7 @@
 use std::borrow::Cow;
-use std::io::Write;
 use std::path::{Path, PathBuf};
 
-use slot_store::{Cart, Platform};
+use slot_store::{atomic_write, Cart, Platform};
 use slot_ui::house_label::{stops, Label};
 use slot_ui::hue::{fallback_hue, logo_luma};
 
@@ -97,33 +96,11 @@ pub fn label_path(root: &Path, cart: &Cart) -> PathBuf {
         .join(format!("{}.png", cart.stem))
 }
 
-fn part_of(path: &Path) -> PathBuf {
-    let mut name = path.file_name().unwrap_or_default().to_os_string();
-    name.push(".part");
-    path.with_file_name(name)
-}
-
-fn write_part(path: &Path, png: &[u8]) -> std::io::Result<PathBuf> {
-    if let Some(dir) = path.parent() {
-        std::fs::create_dir_all(dir)?;
-    }
-    let part = part_of(path);
-    let mut file = std::fs::File::create(&part)?;
-    file.write_all(png)?;
-    file.sync_all()?;
-    Ok(part)
-}
-
 pub fn write_new(path: &Path, png: &[u8]) -> std::io::Result<bool> {
     if path.exists() {
         return Ok(false);
     }
-    let part = write_part(path, png)?;
-    if path.exists() {
-        let _ = std::fs::remove_file(&part);
-        return Ok(false);
-    }
-    std::fs::rename(&part, path)?;
+    atomic_write(path, png)?;
     Ok(true)
 }
 
@@ -133,7 +110,7 @@ pub fn keep_existing(root: &Path, cart: &Cart) -> std::io::Result<()> {
     if !label.is_file() || kept.is_file() {
         return Ok(());
     }
-    write_replacing(&kept, &std::fs::read(label)?)
+    atomic_write(&kept, &std::fs::read(label)?)
 }
 
 pub fn kept_label(root: &Path, cart: &Cart) -> std::io::Result<Option<PathBuf>> {
@@ -150,7 +127,7 @@ pub fn kept_label(root: &Path, cart: &Cart) -> std::io::Result<Option<PathBuf>> 
 pub fn apply_label(root: &Path, cart: &Cart, src: Option<&Path>) -> std::io::Result<()> {
     let label = label_path(root, cart);
     let done = match src {
-        Some(src) => write_replacing(&label, &std::fs::read(src)?),
+        Some(src) => atomic_write(&label, &std::fs::read(src)?),
         None if label.exists() => std::fs::remove_file(label),
         None => Ok(()),
     };
@@ -159,16 +136,11 @@ pub fn apply_label(root: &Path, cart: &Cart, src: Option<&Path>) -> std::io::Res
 }
 
 pub fn relabel(root: &Path, cart: &Cart, png: &[u8]) -> std::io::Result<()> {
-    let done = write_replacing(&label_path(root, cart), png);
+    let done = atomic_write(&label_path(root, cart), png);
     forget_cached(root, cart);
     done
 }
 
 fn forget_cached(root: &Path, cart: &Cart) {
     let _ = std::fs::remove_file(crate::label_cache::cache_path(root, cart));
-}
-
-pub fn write_replacing(path: &Path, png: &[u8]) -> std::io::Result<()> {
-    let part = write_part(path, png)?;
-    std::fs::rename(&part, path)
 }

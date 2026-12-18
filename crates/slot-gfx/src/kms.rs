@@ -6,11 +6,7 @@ use std::time::{Duration, Instant};
 
 use libloading::Library;
 
-use crate::fbdev::{
-    gl_proc, open, sym, Egl, Ptr, EGL_ALPHA_SIZE, EGL_BLUE_SIZE, EGL_CONTEXT_CLIENT_VERSION,
-    EGL_GREEN_SIZE, EGL_NONE, EGL_OPENGL_ES2_BIT, EGL_OPENGL_ES_API, EGL_RED_SIZE,
-    EGL_RENDERABLE_TYPE, EGL_SURFACE_TYPE, EGL_WINDOW_BIT,
-};
+use crate::fbdev::{egl_context, egl_init, gl_proc, open, open_gles, sym, Egl, Ptr, CONFIG_ATTRS};
 use crate::surface::{GfxError, Surface};
 
 const CARD: &str = "/dev/dri/card0";
@@ -128,12 +124,14 @@ struct DrmEncoder {
 }
 
 type FlipHandler = unsafe extern "C" fn(i32, u32, u32, u32, *mut c_void);
+type FlipHandler2 = unsafe extern "C" fn(i32, u32, u32, u32, u32, *mut c_void);
 
 #[repr(C)]
 struct EventContext {
     version: i32,
     vblank_handler: Option<FlipHandler>,
     page_flip_handler: Option<FlipHandler>,
+    page_flip_handler2: Option<FlipHandler2>,
 }
 
 #[repr(C)]
@@ -357,9 +355,38 @@ pub fn free_crtc(current: u32, possible: u32, crtcs: &[u32], taken: &[u32]) -> O
         .map(|(_, c)| *c)
 }
 
-unsafe extern "C" fn flipped_one(_fd: i32, _seq: u32, _sec: u32, _usec: u32, data: *mut c_void) {
-    let left = &*(data as *const AtomicU32);
-    let _ = left.fetch_update(Ordering::AcqRel, Ordering::Acquire, |n| n.checked_sub(1));
+struct AtomicFlips {
+    left: AtomicU32,
+    panels: [(u32, *const Flip); 2],
+}
+
+impl AtomicFlips {
+    fn new(crtcs: [u32; 2], flips: &[Box<Flip>; 2]) -> AtomicFlips {
+        AtomicFlips {
+            left: AtomicU32::new(0),
+            panels: [(crtcs[0], &*flips[0]), (crtcs[1], &*flips[1])],
+        }
+    }
+}
+
+unsafe extern "C" fn flipped_atomic(
+    _fd: i32,
+    _seq: u32,
+    sec: u32,
+    usec: u32,
+    crtc: u32,
+    data: *mut c_void,
+) {
+    let done = &*(data as *const AtomicFlips);
+    if let Some(&(_, flip)) = done.panels.iter().find(|(c, _)| *c == crtc) {
+        (*flip).at_us.store(
+            u64::from(sec) * 1_000_000 + u64::from(usec),
+            Ordering::Release,
+        );
+    }
+    let _ = done
+        .left
+        .fetch_update(Ordering::AcqRel, Ordering::Acquire, |n| n.checked_sub(1));
 }
 
 struct Atomic {
@@ -367,10 +394,14 @@ struct Atomic {
     ids: [crate::kms_atomic::AtomicIds; 2],
     blobs: [u32; 2],
     pending: [Option<(Ptr, u32)>; 2],
-    left: Box<AtomicU32>,
+    done: Box<AtomicFlips>,
 }
 
-unsafe fn atomic_for(fd: i32, found: &[Found; 2]) -> Result<Atomic, GfxError> {
+unsafe fn atomic_for(
+    fd: i32,
+    found: &[Found; 2],
+    flips: &[Box<Flip>; 2],
+) -> Result<Atomic, GfxError> {
     let api = crate::kms_atomic::AtomicApi::load()?;
     api.enable(fd)?;
     let planes = api.planes(fd);
@@ -389,7 +420,7 @@ unsafe fn atomic_for(fd: i32, found: &[Found; 2]) -> Result<Atomic, GfxError> {
         ids,
         blobs,
         pending: [None, None],
-        left: Box::new(AtomicU32::new(0)),
+        done: Box::new(AtomicFlips::new([found[0].crtc, found[1].crtc], flips)),
     })
 }
 
@@ -484,26 +515,11 @@ unsafe fn find(drm: &Drm, fd: i32) -> Result<[Found; 2], GfxError> {
 }
 
 unsafe fn choose_config(egl: &Egl, display: Ptr) -> Result<Ptr, GfxError> {
-    let attrs = [
-        EGL_SURFACE_TYPE,
-        EGL_WINDOW_BIT,
-        EGL_RED_SIZE,
-        8,
-        EGL_GREEN_SIZE,
-        8,
-        EGL_BLUE_SIZE,
-        8,
-        EGL_ALPHA_SIZE,
-        0,
-        EGL_RENDERABLE_TYPE,
-        EGL_OPENGL_ES2_BIT,
-        EGL_NONE,
-    ];
     let mut configs = [std::ptr::null_mut(); 64];
     let mut count = 0;
     if (egl.choose_config)(
         display,
-        attrs.as_ptr(),
+        CONFIG_ATTRS.as_ptr(),
         configs.as_mut_ptr(),
         64,
         &mut count,
@@ -533,11 +549,12 @@ impl KmsSurface {
         let drm = Drm::load()?;
         let gbm = Gbm::load()?;
         let egl = Egl::load()?;
-        let gles = open("libGLESv2.so.2").or_else(|_| open("libGLESv2.so"))?;
+        let gles = open_gles()?;
         unsafe {
             let found = find(&drm, fd)?;
+            let flips = [Box::new(Flip::default()), Box::new(Flip::default())];
             let atomic = match std::path::Path::new(ATOMIC_FLAG).is_file() {
-                true => atomic_for(fd, &found),
+                true => atomic_for(fd, &found, &flips),
                 false => Err(GfxError::Context(format!("{ATOMIC_FLAG} is not set"))),
             };
             let atomic = match atomic {
@@ -564,25 +581,11 @@ impl KmsSurface {
             if display.is_null() {
                 return Err(egl.fail("eglGetPlatformDisplay"));
             }
-            if (egl.initialize)(display, std::ptr::null_mut(), std::ptr::null_mut()) == 0 {
-                return Err(egl.fail("eglInitialize"));
-            }
-            if (egl.bind_api)(EGL_OPENGL_ES_API) == 0 {
-                return Err(egl.fail("eglBindAPI"));
-            }
+            egl_init(&egl, display)?;
             let config = choose_config(&egl, display)?;
-            let context_attrs = [EGL_CONTEXT_CLIENT_VERSION, 2, EGL_NONE];
-            let context = (egl.create_context)(
-                display,
-                config,
-                std::ptr::null_mut(),
-                context_attrs.as_ptr(),
-            );
-            if context.is_null() {
-                return Err(egl.fail("eglCreateContext"));
-            }
+            let context = egl_context(&egl, display, config)?;
             let mut outputs = Vec::with_capacity(2);
-            for f in found {
+            for (f, flipping) in found.into_iter().zip(flips) {
                 let size = (f.mode.hdisplay as u32, f.mode.vdisplay as u32);
                 let gbm_surface = (gbm.surface_create)(
                     device,
@@ -612,7 +615,7 @@ impl KmsSurface {
                     egl_surface,
                     shown: std::ptr::null_mut(),
                     queued: std::ptr::null_mut(),
-                    flipping: Box::new(Flip::default()),
+                    flipping,
                     flips: FlipQueue::default(),
                     lit: false,
                     fbs: Vec::new(),
@@ -692,7 +695,7 @@ impl KmsSurface {
         let Some(atomic) = self.atomic.as_ref() else {
             return Ok(());
         };
-        while atomic.left.load(Ordering::Acquire) > 0 {
+        while atomic.done.left.load(Ordering::Acquire) > 0 {
             let mut pfd = PollFd {
                 fd,
                 events: POLLIN,
@@ -706,9 +709,10 @@ impl KmsSurface {
                 return Err(GfxError::Context(format!("poll {CARD}: {e}")));
             }
             let mut ctx = EventContext {
-                version: 2,
+                version: 3,
                 vblank_handler: None,
-                page_flip_handler: Some(flipped_one),
+                page_flip_handler: None,
+                page_flip_handler2: Some(flipped_atomic),
             };
             unsafe { (self.drm.handle_event)(fd, &mut ctx) };
         }
@@ -748,16 +752,19 @@ impl KmsSurface {
         if taking.is_empty() {
             return Ok(());
         }
-        let left = &*atomic.left as *const AtomicU32 as *mut c_void;
+        let done = &*atomic.done as *const AtomicFlips as *mut c_void;
         let flags = match modeset {
             true => crate::kms_atomic::ATOMIC_ALLOW_MODESET,
             false => crate::kms_atomic::ATOMIC_NONBLOCK | crate::kms_atomic::PAGE_FLIP_EVENT,
         };
         if !modeset {
-            atomic.left.store(taking.len() as u32, Ordering::Release);
+            atomic
+                .done
+                .left
+                .store(taking.len() as u32, Ordering::Release);
         }
-        if let Err(e) = atomic.api.commit(fd, &plan, flags, left) {
-            atomic.left.store(0, Ordering::Release);
+        if let Err(e) = atomic.api.commit(fd, &plan, flags, done) {
+            atomic.done.left.store(0, Ordering::Release);
             for (i, bo) in taking {
                 unsafe { (self.gbm.release_buffer)(self.outputs[i].gbm_surface, bo) };
             }
@@ -840,6 +847,7 @@ impl KmsSurface {
             version: 2,
             vblank_handler: None,
             page_flip_handler: Some(flipped),
+            page_flip_handler2: None,
         };
         unsafe { (self.drm.handle_event)(fd, &mut ctx) };
         for i in 0..self.outputs.len() {
@@ -1003,5 +1011,25 @@ impl Drop for KmsSurface {
             }
             (self.gbm.device_destroy)(self.device);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_atomic_flip_records_the_time_on_its_panel() {
+        let flips = [Box::new(Flip::default()), Box::new(Flip::default())];
+        let done = AtomicFlips::new([51, 52], &flips);
+        done.left.store(2, Ordering::Release);
+        let data = &done as *const AtomicFlips as *mut c_void;
+        unsafe { flipped_atomic(0, 0, 3, 250, 52, data) };
+        assert_eq!(flips[0].at_us.load(Ordering::Acquire), 0);
+        assert_eq!(flips[1].at_us.load(Ordering::Acquire), 3_000_250);
+        assert_eq!(done.left.load(Ordering::Acquire), 1);
+        unsafe { flipped_atomic(0, 0, 4, 0, 51, data) };
+        assert_eq!(flips[0].at_us.load(Ordering::Acquire), 4_000_000);
+        assert_eq!(done.left.load(Ordering::Acquire), 0);
     }
 }

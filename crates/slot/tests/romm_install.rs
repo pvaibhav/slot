@@ -343,6 +343,7 @@ fn cancel_leaves_no_temp_and_no_rom() {
 fn sweep_clears_temps() {
     let d = tempdir().unwrap();
     slot::root::ensure(d.path());
+    std::fs::create_dir_all(d.path().join(TEMP_DIR)).unwrap();
     std::fs::write(d.path().join(TEMP_DIR).join("a.part"), b"x").unwrap();
     sweep(d.path());
     assert!(temps_empty(d.path()));

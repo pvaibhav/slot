@@ -1,6 +1,7 @@
 use crate::atomic::atomic_write;
+use crate::guides::decode_text;
 use crate::scan::listing;
-use crate::slot_state::{platform_key, recent_value, Recent};
+use crate::slot_state::{parse_recents, recent_key, Recent};
 use std::path::Path;
 
 pub const COLLECTIONS_DIR: &str = "Collections";
@@ -40,28 +41,6 @@ impl Collection {
     }
 }
 
-fn decode(bytes: &[u8]) -> String {
-    let text = match std::str::from_utf8(bytes) {
-        Ok(text) => text.to_string(),
-        Err(_) => bytes.iter().map(|&b| b as char).collect(),
-    };
-    text.strip_prefix('\u{feff}')
-        .map(str::to_string)
-        .unwrap_or(text)
-}
-
-fn parse_games(text: &str) -> Vec<Recent> {
-    let mut games: Vec<Recent> = Vec::new();
-    for line in text.lines() {
-        if let Some(g) = recent_value(line.trim()) {
-            if !games.contains(&g) {
-                games.push(g);
-            }
-        }
-    }
-    games
-}
-
 pub fn read_collections(root: &Path) -> Vec<Collection> {
     let dir = root.join(COLLECTIONS_DIR);
     let files = listing(&dir);
@@ -97,9 +76,8 @@ pub fn read_collections(root: &Path) -> Vec<Collection> {
         .into_iter()
         .map(|name| {
             let bytes = std::fs::read(dir.join(format!("{name}.txt"))).unwrap_or_default();
-            let text = decode(&bytes);
             Collection {
-                games: parse_games(&text),
+                games: parse_recents(&decode_text(&bytes)),
                 name,
             }
         })
@@ -107,14 +85,11 @@ pub fn read_collections(root: &Path) -> Vec<Collection> {
 }
 
 pub fn write_collection(root: &Path, c: &Collection) -> std::io::Result<()> {
-    let dir = root.join(COLLECTIONS_DIR);
-    std::fs::create_dir_all(&dir)?;
-    let body: String = c
-        .games
-        .iter()
-        .map(|g| format!("{}/{}\n", platform_key(g.platform), g.stem))
-        .collect();
-    atomic_write(&dir.join(format!("{}.txt", c.name)), body.as_bytes())
+    let body: String = c.games.iter().map(|g| recent_key(g) + "\n").collect();
+    atomic_write(
+        &root.join(COLLECTIONS_DIR).join(format!("{}.txt", c.name)),
+        body.as_bytes(),
+    )
 }
 
 pub fn delete_collection(root: &Path, name: &str) -> std::io::Result<()> {
@@ -122,10 +97,11 @@ pub fn delete_collection(root: &Path, name: &str) -> std::io::Result<()> {
 }
 
 pub fn write_order(root: &Path, names: &[String]) -> std::io::Result<()> {
-    let dir = root.join(COLLECTIONS_DIR);
-    std::fs::create_dir_all(&dir)?;
     let body: String = names.iter().map(|n| format!("{n}\n")).collect();
-    atomic_write(&dir.join(ORDER_FILE), body.as_bytes())
+    atomic_write(
+        &root.join(COLLECTIONS_DIR).join(ORDER_FILE),
+        body.as_bytes(),
+    )
 }
 
 pub fn name_ok(name: &str, existing: &[Collection]) -> bool {
@@ -133,10 +109,6 @@ pub fn name_ok(name: &str, existing: &[Collection]) -> bool {
         && !name.eq_ignore_ascii_case("order")
         && !name.starts_with('.')
         && name.len() + ".txt".len() <= 255
-        && !name.ends_with('.')
-        && !name.ends_with(' ')
-        && !name
-            .chars()
-            .any(|c| c.is_control() || "/\\:*?\"<>|".contains(c))
+        && crate::scan::card_name_fault(name).is_none()
         && !existing.iter().any(|c| c.name.eq_ignore_ascii_case(name))
 }

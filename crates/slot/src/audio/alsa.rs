@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 
 use libloading::Library;
 
-use super::jack::{follows_jack, Jack, RouteWatch};
+use super::jack::{Jack, RouteWatch};
 use super::pacer::Pacer;
 use super::ring::Ring;
 use super::silence::Silence;
@@ -220,7 +220,7 @@ fn play(ring: &Arc<Ring>, sample_rate: u32) -> Result<Playback, AudioError> {
         pcm: None,
         rate: sample_rate,
         failing: false,
-        follow_jack: follows_jack(std::env::var("IS_DSOS").ok().as_deref()),
+        follow_jack: crate::baseos::is_dsos(),
         usb: present_usb_card(),
     })
 }

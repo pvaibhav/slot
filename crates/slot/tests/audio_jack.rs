@@ -1,4 +1,5 @@
-use slot::audio::{follows_jack, Jack};
+use slot::audio::Jack;
+use slot::baseos::is_dsos_flag;
 
 #[test]
 fn starts_unplugged_and_unchanged() {
@@ -37,10 +38,10 @@ fn unplugging_reports_a_change() {
 
 #[test]
 fn only_dsos_reopens_audio_for_the_jack() {
-    assert!(follows_jack(Some("1")));
-    assert!(!follows_jack(None));
-    assert!(!follows_jack(Some("0")));
-    assert!(!follows_jack(Some("")));
+    assert!(is_dsos_flag(Some("1")));
+    assert!(!is_dsos_flag(None));
+    assert!(!is_dsos_flag(Some("0")));
+    assert!(!is_dsos_flag(Some("")));
 }
 
 #[test]

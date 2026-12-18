@@ -15,7 +15,7 @@ use slot_input::Action;
 use slot_store::Core;
 use slot_ui::{
     arrows_hint_face, hint_face, link_art, menu_face, toast_face, Canvas, CartFace, Draw, TexId,
-    Toast, UndoFace, OUT_H, OUT_W, PORT_Y,
+    Toast, OUT_H, OUT_W, PORT_Y,
 };
 
 struct Face {
@@ -26,16 +26,6 @@ struct Face {
 
 impl From<CartFace> for Face {
     fn from(f: CartFace) -> Self {
-        Face {
-            rgba: f.rgba,
-            w: f.w,
-            h: f.h,
-        }
-    }
-}
-
-impl From<UndoFace> for Face {
-    fn from(f: UndoFace) -> Self {
         Face {
             rgba: f.rgba,
             w: f.w,
