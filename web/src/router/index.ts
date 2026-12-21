@@ -31,10 +31,10 @@ const router = createRouter({
       props: route => ({ tag: route.params.tag, tab: 'video' }),
     },
     {
-      path: '/platform/:tag/bezels',
-      name: 'platform-bezels',
+      path: '/platform/:tag/overlays',
+      name: 'platform-overlays',
       component: PlatformView,
-      props: route => ({ tag: route.params.tag, tab: 'bezels' }),
+      props: route => ({ tag: route.params.tag, tab: 'overlays' }),
     },
     {
       path: '/platform/:tag/game/:id/guides/:file',

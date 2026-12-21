@@ -11,7 +11,7 @@ import ResourceTab from '@/components/platform/ResourceTab.vue'
 import Breadcrumbs, { type Crumb } from '@/components/layout/Breadcrumbs.vue'
 import { Gamepad2, Layers } from 'lucide-vue-next'
 
-type TabKey = 'games' | 'video' | 'bezels' | 'bios'
+type TabKey = 'games' | 'video' | 'overlays' | 'bios'
 
 const props = defineProps<{ tag: string; tab?: string }>()
 const router = useRouter()
@@ -22,7 +22,7 @@ const displayName = computed(() => platformName(props.tag))
 const hasVideo = computed(() => props.tag === VIDEO_HOME)
 
 const activeTab = computed<TabKey>(() => {
-  if (props.tab === 'bezels' || props.tab === 'bios') return props.tab
+  if (props.tab === 'overlays' || props.tab === 'bios') return props.tab
   return props.tab === 'video' && hasVideo.value ? 'video' : 'games'
 })
 
@@ -36,7 +36,7 @@ const crumbs = computed<Crumb[]>(() => [
 const tabs = computed(() => [
   { key: 'games' as TabKey, label: t('platform.tabGames') },
   ...(hasVideo.value ? [{ key: 'video' as TabKey, label: t('platform.tabVideo') }] : []),
-  { key: 'bezels' as TabKey, label: t('platform.tabBezels') },
+  { key: 'overlays' as TabKey, label: t('platform.tabOverlays') },
   { key: 'bios' as TabKey, label: t('platform.tabBios') },
 ])
 
@@ -44,21 +44,21 @@ function selectTab(tab: TabKey) {
   if (tab === 'games') router.replace({ name: 'platform', params: { tag: props.tag } })
   else if (tab === 'video') router.replace({ name: 'platform-video', params: { tag: props.tag } })
   else if (tab === 'bios') router.replace({ name: 'platform-bios', params: { tag: props.tag } })
-  else router.replace({ name: 'platform-bezels', params: { tag: props.tag } })
+  else router.replace({ name: 'platform-overlays', params: { tag: props.tag } })
 }
 
 const gamesTabRef = ref<InstanceType<typeof GamesTab> | null>(null)
-const bezelsTabRef = ref<InstanceType<typeof ResourceTab> | null>(null)
+const overlaysTabRef = ref<InstanceType<typeof ResourceTab> | null>(null)
 
 const actionItems = computed<DropdownItem[]>(() => {
   if (activeTab.value === 'bios') return []
-  if (activeTab.value !== 'bezels') {
+  if (activeTab.value !== 'overlays') {
     return [
       { label: t('platform.uploadRoms'), icon: Gamepad2, onSelect: () => gamesTabRef.value?.triggerRomUpload() },
     ]
   }
   return [
-    { label: t('platform.uploadBezel'), icon: Layers, onSelect: () => bezelsTabRef.value?.triggerUpload() },
+    { label: t('platform.uploadOverlay'), icon: Layers, onSelect: () => overlaysTabRef.value?.triggerUpload() },
   ]
 })
 </script>
@@ -87,11 +87,11 @@ const actionItems = computed<DropdownItem[]>(() => {
 
     <div>
       <BiosSlot v-if="activeTab === 'bios'" :key="props.tag" :tag="props.tag" />
-      <GamesTab v-else-if="activeTab !== 'bezels'" :key="gamesTag" ref="gamesTabRef" :tag="gamesTag" />
+      <GamesTab v-else-if="activeTab !== 'overlays'" :key="gamesTag" ref="gamesTabRef" :tag="gamesTag" />
       <ResourceTab
         v-else
-        key="bezels"
-        ref="bezelsTabRef"
+        key="overlays"
+        ref="overlaysTabRef"
         :tag="props.tag"
         resource="overlays"
         display="images"

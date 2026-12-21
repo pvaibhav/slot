@@ -13,7 +13,7 @@ const props = defineProps<{ tag: string; resource: 'overlays'; display?: 'list' 
 
 const router = useRouter()
 const { t } = useI18n()
-const resourceLabel = computed(() => t('platform.tabBezels'))
+const resourceLabel = computed(() => t('platform.tabOverlays'))
 
 function openView(name: string) {
   router.push({
@@ -47,7 +47,7 @@ const viewMode = ref<'list' | 'images'>(props.display ?? 'list')
 watch(() => props.display, d => { if (d) viewMode.value = d })
 
 const emptyMessage = computed(() =>
-  props.emptyLabel ?? t('platform.noBezelsYet'),
+  props.emptyLabel ?? t('platform.noOverlaysYet'),
 )
 
 function clearThumbnails() {
