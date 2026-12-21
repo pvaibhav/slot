@@ -18,19 +18,9 @@ hide:
 
 </div>
 
-### Devices I never wanted to support that slot works on.
+### What about my RG 35XXSP, RG 35XX Plus, RG 35XX-H, RG 35XX Pro or RG 28XX?
 
-<div class="devices" markdown>
-
-| Device                | Since Version |
-|-----------------------|---------------|
-| Anbernic RG 35XXSP    | 1.5.0         |
-| Anbernic RG 35XX Plus | 1.5.0         |
-| Anbernic RG 35XX-H    | 1.7.0         |
-| Anbernic RG 35XX Pro  | 1.15.0        |
-| Anbernic RG 28XX      | 1.6.0         |
-
-</div>
+slot only runs on 3:2 screens now. Those devices stop at v1.16.1.
 
 ### Will slot run anything other than GBA?
 
@@ -50,9 +40,6 @@ No. These are two features I do not want to support.
 
 If they matter to you, a few of the forks have added them.
 
-### I need more shaders!  Will you add more?
-No you don't. Also, no.
-
 ### The carousel sucks with a large collection. Will a list view be added?
 
 No, and that is the whole point of the carousel! Curate your games or use a different frontend.
@@ -60,6 +47,12 @@ No, and that is the whole point of the carousel! Curate your games or use a diff
 ### Does slot allow you to pair Bluetooth headphones?
 
 No. Use the headphone jack.
+
+### What about real deep sleep?
+
+In my testing I've found the H700's deep sleep to be both unreliable and an energy hog.
+
+Given that BaseOS boots in under 5 seconds I feel like this isn't a big loss.
 
 ### Do you accept contributions?
 No.

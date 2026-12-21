@@ -10,9 +10,9 @@ If you'd rather toggle it with one press, bind FF Toggle in [Shortcuts](controls
 
 Fast-forward runs at up to 6x.
 
-Some games are heavier than others, and slot runs as fast as it can up to the cap. mGBA uses more system resources than gpSP and will have a slower top fast forward speed.
+Heavier games, and mGBA more than gpSP, top out lower.
 
-You can optionally turn on Fast Forward Sound. slot mutes fast forward by default because it sounds like chipmunks and drives me nuts.
+Fast forward is always muted because it sounds like chipmunks and drives me nuts.
 
 ## Rewind
 
@@ -25,8 +25,6 @@ Rewind only records at normal speed.
 ## Turbo
 
 By default, hold <kbd>X</kbd> for turbo <kbd>A</kbd> and <kbd>Y</kbd> for turbo <kbd>B</kbd>. They fire about 10 times a second.
-
-Don't want 'em? Clear Turbo A and Turbo B in [Controls](controls.md).
 
 ## While linked
 

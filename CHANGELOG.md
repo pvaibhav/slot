@@ -12,6 +12,7 @@
 - Settings has four pages: General, Controls, Tools and About. Wi-Fi and Date & Time moved to General, and Check for Updates moved to Tools.
 - Controls has In-Game buttons and Shortcuts. Shelf and Collections keys are fixed.
 - Kid Mode, Game Titles, Battery Display and the Lid Off timer are gone. The battery shows its icon and percentage, and a closed lid powers off after 3 minutes.
+- Link invites and Nickname are gone. Link play is Host and Join over Wi-Fi again.
 - The in-game menu has no settings. When there is nothing in it, a tap of Menu shows the clock and battery for a moment instead.
 
 ## [1.16.0](https://github.com/slot-cfw/slot/releases/tag/v1.16.0)

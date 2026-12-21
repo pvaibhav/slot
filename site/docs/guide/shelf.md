@@ -11,7 +11,7 @@
 | <kbd>X</kbd> | Take the cart you're on off Recents |
 | <kbd>A</kbd> | Insert the cart |
 | <kbd>Hold A</kbd> | Insert the cart and don't auto load the save state |
-| <kbd>START</kbd> | Choose the emulator (GBA only) |
+| <kbd>START</kbd> | Choose the emulator |
 | <kbd>MENU</kbd> | Open settings |
 
 ## The shelves
@@ -33,15 +33,9 @@ Within a shelf, games are sorted by name. Names starting with a number come firs
 
 slot remembers which shelf and cart you were on when it gets powered off and will return there on the next boot. If you powered down while still in game it will resume that game on the next boot.
 
-## Favorites
+## Favorites and Recents
 
-Press <kbd>Y</kbd> to heart a cart. It shows up on the Favorites shelf alongside any other favorites across all three platforms. Press <kbd>Y</kbd> again to take the heart off.
-
-## Recents
-
-Turn on Recents in Settings → General to get a shelf of the last 10 games you played.
-
-Press <kbd>X</kbd> on the Recents shelf to remove the selected game.
+Favorites gathers every hearted cart from all your shelves. Recents holds the last 10 games you played, and is off until you turn it on in Settings → General.
 
 ## Adding games
 

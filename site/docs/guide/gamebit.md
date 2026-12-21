@@ -4,7 +4,7 @@ Gamebit is a web page for managing your card over Wi-Fi. Use it from a phone or 
 
 ## Starting Gamebit
 
-You need Wi-Fi set up first. Open the menu on the shelf and go to Network to join a network.
+You need Wi-Fi set up first. Open the menu on the shelf and go to General → Wi-Fi → Network to join a network.
 
 Once you are connected to a Wi-Fi network:
 
@@ -48,25 +48,14 @@ See [Cart labels](customizing.md#cart-labels) for suggested sizes.
 
 ## Guides
 
-The Guides tab on a game takes `.txt` files up to 4 MB. See [Game Guides](game-guides.md).
+The Guides tab on a game takes `.txt` files up to 4 MB. See [Game Guides](screenshots-and-guides.md#game-guides).
 
-## Bezels
+## Other tabs
 
-Each platform has a Bezels tab for uploading and removing bezels. See [Bezels](customizing.md#bezels).
-
-## BIOS
-
-Each platform has a BIOS tab. BIOS files are optional. See [BIOS](playing.md#bios).
-
-## Boot logo
-
-The Customization tab has a Boot Logo page. Upload a `.bmp`, or pick Use slot logo to go back.
-
-A new logo shows on the second power-on. See [Boot logo](customizing.md#boot-logo).
-
-## Wallpapers
-
-The Customization tab also has your wallpapers. See [Wallpapers](customizing.md#wallpapers).
+- **Overlays**, on each platform, uploads and removes that system's overlay. See [Overlays](customizing.md#overlays).
+- **BIOS**, on each platform. BIOS files are optional. See [BIOS](playing.md#bios).
+- **Boot Logo**, under Customization. Upload a `.bmp`, or pick Use slot logo to go back. See [Boot logo](customizing.md#boot-logo).
+- **Wallpapers**, under Customization. See [Wallpapers](customizing.md#wallpapers).
 
 ## Files
 

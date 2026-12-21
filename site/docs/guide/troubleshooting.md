@@ -3,15 +3,12 @@
 ## A game is missing from the shelf
 
 - Is it unzipped? slot doesn't read `.zip` or `.7z`.
-- Is it right in `Games/GBA`, `Games/GB` or `Games/GBC`, and not in a nested directory?
+- Is it right in its `Games/` folder, not in a nested directory, with the right extension? See [Storage Reference](storage.md#games).
 - Did slot boot since you added it? Restart from Settings → About.
-- Does it end in `.gba`, `.gb` or `.gbc`? GBA games only show up in `Games/GBA`.
 
 ## My save / save state is missing
 
-You probably renamed the game. Saves, states and labels follow the file name, so rename the matching files in `Saves/` and `States/` too.
-
-If you switched a GBA game to the other emulator, your save states are still there. They are tied to the emulator that created them and show up again when you switch back. See [Save States](save-states.md).
+You probably renamed the game, or switched it to another emulator. See [Names matter](storage.md#names-matter) and [States and cores](save-states.md#states-and-cores).
 
 ## The Read-Only Red Alarm
 

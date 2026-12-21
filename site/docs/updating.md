@@ -10,15 +10,11 @@ hide:
 <summary>Over the Air</summary>
 Make sure you are connected to Wi-Fi.
 
-From the shelf, open the menu and pick System → Check for Updates.
+From the shelf, open the menu and pick Tools → Check for Updates.
 
-The OTA updater will reach out to GitHub to see if there is a new release of slot or BaseOS.
+The OTA updater for a new release of slot or BaseOS.
 
 If updates are available, they show up as a cart.
-
-Pick one and press <kbd>A</kbd> to download it. <kbd>B</kbd> cancels the download.
-
-When updating BaseOS, slot will check your battery level. If you are below 20% and not currently charging, you will be prompted to plug in. Press <kbd>A</kbd> to update anyway.
 
 </details>
 
@@ -29,13 +25,7 @@ Update from your computer with the card in hand.
 
 !!! warning "Updating from a version before 1.4.0?"
 
-    Older versions kept settings in `System/`. They now live in `Config/`.
-
-    For this update only, copy the new `System/` over the old one instead of deleting it. slot will move your settings into a new `Config/` folder, so future updates can delete `System/` as normal.
-
-    Your games, saves and save states aren't affected.
-
-    Sorry for the hassle! slot started as a throwaway project and I never expected it to need an update procedure.
+    Copy the new `System/` over the old one instead of deleting it, so slot can move your settings into `Config/`.
 
 <div class="install-steps" markdown>
 

@@ -1,12 +1,8 @@
 # Linking Up
 
-Two devices running slot can link up like two Game Boys with a cable between them. Trade Pokémon, battle, or race in Mario Kart.
+Two devices running slot can link up like two Game Boys with a cable between them. Battle, race in Mario Kart, or trade Pokémon in the GBA games on gpSP.
 
-There's no cable. One device runs its own Wi-Fi network and the other joins it. You don't need to be connected to Wi-Fi.
-
-!!! info "Linking is local only"
-    
-    Link play does not work over the internet and adding this feature is not planned.
+There's no cable. One device runs its own Wi-Fi network and the other joins it, so you don't need to be connected to Wi-Fi. Link play does not work over the internet and adding this feature is not planned.
 
 ## Linking
 
@@ -28,7 +24,9 @@ It depends on the game and the emulator.
 
 Game Boy, Game Boy Color and GBA games on mGBA link like a cable. The host sends its game over and both devices run the same thing in lockstep. That's how Mario Kart works.
 
-While you're linked like this, the joining player is playing the host's game. Your own save and resume state on the joining device are left alone.
+Game Boy and Game Boy Color games start on Gambatte, which can't link. Switch them to mGBA first.
+
+While you're linked like this, the joining player is playing the host's game. Your own save and resume state on the joining device are left alone, but your own game isn't there either. That means Pokémon can't trade on mGBA, and Game Boy and Game Boy Color Pokémon can't trade at all yet.
 
 Both devices need the same BIOS setup. If one has a `gba_bios.bin` and the other doesn't, the link ends with "BIOS does not match".
 
@@ -59,5 +57,7 @@ If slot says "Please switch to gpSP", the game needs the wireless adapter. Chang
 | The other player vanished | The two devices found each other, then lost each other. |
 | BIOS does not match | One device has a `gba_bios.bin` and the other doesn't. The link ends. |
 | Please switch to mGBA | The game is on Gambatte, which can't link. Change the emulator with <kbd>START</kbd> on the shelf. |
+| Link ended | You ended the link. |
+| Other player ended the link | The other device ended the link. |
 | Please switch to gpSP | The game needs the wireless adapter, or only links on gpSP. |
 | No link support | This game can't link on the emulator it's on. |

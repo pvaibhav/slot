@@ -15,13 +15,14 @@ If you use two cards, all of this is on the one in `SD2`.
 | `Screenshots/`                          | Your screenshots                    |
 | `BIOS/`                                 | Optional BIOS files                 |
 | `Wallpapers/`                           | Your wallpapers                     |
-| `Bezels/GBA`, `Bezels/GB`, `Bezels/GBC` | Your bezels                         |
-| `Overlays/GBA`, `Overlays/GB`, `Overlays/GBC` | Your overlays                 |
+| `Overlays/`                             | Your overlays, `GBA.png`, `GB.png`, `GBC.png` |
+| `Guides/GBA`, `Guides/GBAV`, `Guides/GB`, `Guides/GBC` | Game guides           |
+| `Collections/`                          | Your collections                    |
 | `Config/`                               | Your settings                       |
 | `Logs/`                                 | Logs, for when something breaks     |
 | `System/`                               | slot itself                         |
 
-slot makes any of these that are missing when it boots, except `Screenshots/`, which appears with your first screenshot.
+slot makes the `Games`, `Labels`, `Guides`, `Saves`, `BIOS`, `Overlays`, `Wallpapers` and `System` folders when it boots. The rest appear the first time slot writes to them.
 
 ## Games
 
@@ -56,16 +57,14 @@ Periodically back up `Saves/` and `States/`. You never know when an SD card will
 
 ## Config
 
-Most of what's in `Config/` is written by slot when you change a setting. 
-
-I don't recommend editing these by hand but it's your life.
+Most of what's in `Config/` is written by slot when you change a setting.
 
 | File                                            | What it holds                                      |
 |-------------------------------------------------|----------------------------------------------------|
 | `slot.state`                                    | Your settings and where you left off               |
 | `controls.txt`, `shortcuts.txt`, `carousel.txt` | Your button layout                                 |
 | `favorites.txt`, `recents.txt`                  | Your Favorites and Recents                         |
-| `selected_core.txt`                             | Which emulator each GBA game uses                  |
+| `selected_core.txt`                             | Which emulator each game uses                      |
 | `video_mode.txt`                                | Which Game Boy games you've stretched with L1      |
 | `cart_shell.txt`                                | Cart colors, see [Customization](customizing.md). A `Labels/cart_shell.txt` overrides it |
 | `bootlogo.bmp`                                  | Your boot logo, if you've made one                 |
@@ -76,6 +75,4 @@ You'll have to set the clock again on the next boot.
 
 ## Updating
 
-To update, download the latest release and replace the `System/` folder.
-
-See [Updating](../updating.md) for detailed instructions.
+See [Updating](../updating.md).

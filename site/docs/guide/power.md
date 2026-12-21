@@ -20,7 +20,7 @@ When the battery hits 5%, and you're not charging, slot saves and powers off by 
 
 ## Restarting
 
-Settings → About, then press <kbd>X</kbd>. Is this useful for anyone other than me? Probably not!
+Settings → About, then press <kbd>X</kbd>.
 
 ## The clock
 
@@ -37,9 +37,3 @@ from Date & Time in Settings → General.
 Pick the city nearest you that shares your time zone. slot moves the clock for daylight saving on its own.
 
 Games with a clock on the cart, like Pokémon Gold, Silver, Crystal, Ruby and Sapphire, use it.
-
-## What about real deep sleep?
-
-In my testing I've found the H700's deep sleep to be both unreliable and an energy hog.
-
-Given that BaseOS boots in under 5 seconds I feel like this isn't a big loss.

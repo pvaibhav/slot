@@ -37,14 +37,14 @@
     "install-dual": "installing/#two-sd-cards", "install-update": "updating/",
     guide: "tour/", buttons: "guide/controls/#defaults", controls: "guide/controls/#everywhere",
     "controls-carousel": "guide/controls/#carousel", "controls-in-game": "guide/controls/#in-game",
-    "controls-switcher": "guide/controls/#save-state-switcher",
+    "controls-switcher": "guide/save-states/#the-switcher",
     questions: "questions/", faq: "questions/", "faq-games": "guide/storage/",
     "faq-shelf": "guide/customizing/", "faq-linking": "guide/linking/",
-    "faq-requests": "questions/",
+    "faq-requests": "questions/", shaders: "guide/playing/#the-screen",
     credits: "credits/", disclosure: "ai/"
   };
   ["browse", "favorites", "core-picker", "insert", "eject", "save-states", "switcher", "fast-forward",
-   "expand", "shaders", "palettes", "link", "settings", "brightness", "lid-detection"].forEach(function(id){
+   "expand", "palettes", "link", "settings", "brightness", "lid-detection"].forEach(function(id){
     MOVED[id] = "tour/#" + id;
   });
   var moved = document.querySelector(".hero") && MOVED[location.hash.slice(1)];

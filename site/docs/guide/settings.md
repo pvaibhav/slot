@@ -29,11 +29,10 @@ In-Game remaps the game's buttons and Shortcuts rebinds slot's own. Brightness, 
 | Setting | Does |
 | --- | --- |
 | Gamebit | See [Gamebit](gamebit.md) |
-| RomM | Pairs slot with your RomM server |
 | Fetch Missing Art | Downloads labels for carts that have none |
 | Check for Updates | Downloads and installs a new version of slot |
 
-All four need Wi-Fi.
+All three need Wi-Fi.
 
 ## About
 
@@ -41,4 +40,4 @@ Your device's sticker, with the version of slot and more. Press <kbd>X</kbd> to 
 
 ## The in-game menu
 
-Tap <kbd>MENU</kbd> while playing for Resume, States, Screenshots and Exit Game. It has no settings. Fast forward runs at 6x, rewind and rumble are on, and games resume on insert and on power on.
+See [Playing Games](playing.md#the-in-game-menu). It has no settings. Fast forward runs at 6x, rewind and rumble are on, and games resume on insert and on power on.

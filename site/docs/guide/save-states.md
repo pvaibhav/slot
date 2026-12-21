@@ -4,11 +4,7 @@ A save state is a snapshot of the whole game at one moment. They're separate fro
 
 ## Making and loading states
 
-| Button | Does |
-| --- | --- |
-| <kbd>SELECT</kbd> + <kbd>R1</kbd> | Save a state |
-| <kbd>SELECT</kbd> + <kbd>L1</kbd> | Load the most recent state |
-| Double tap <kbd>MENU</kbd> | Open the switcher |
+<kbd>SELECT</kbd> + <kbd>R1</kbd> saves a state and <kbd>SELECT</kbd> + <kbd>L1</kbd> loads the most recent one. See [Controls](controls.md).
 
 Each game keeps up to 10 states. Saving an 11th throws out the oldest.
 
@@ -45,10 +41,8 @@ slot writes it:
 - when you eject
 - when the battery hits 5% and slot powers off to protect your saves
 
-Putting a cart in, or powering on with one inserted, loads the last state. Hold <kbd>A</kbd> on a cart to start fresh.
-
 ## States and cores
 
-States are tied to the emulator that made them. Switch a GBA game from mGBA to gpSP and you will have no save states. Switch back and they're all still there.
+States are tied to the emulator that made them. See [Picking an emulator](playing.md#picking-an-emulator).
 
 States live in `States/`. See [Storage Reference](storage.md).

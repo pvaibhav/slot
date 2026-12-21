@@ -22,9 +22,47 @@ Tap <kbd>MENU</kbd> while playing. The game pauses behind it.
 | --- | --- |
 | Resume | Back to the game |
 | States | Opens the [save state switcher](save-states.md) |
-| Screenshots | Opens the [screenshot gallery](screenshots.md) |
-| Settings | Screen and Gameplay for the system you're playing, and Controls |
-| Exit Game | Ejects the cart |
+| Undo Save, Undo Load, Undo Reset | Shown for 30 seconds after you save, load or reset |
+| Screenshots | Opens the [screenshot gallery](screenshots-and-guides.md#screenshots) |
+| Guide | Opens the game's [guide](screenshots-and-guides.md#game-guides), if it has one |
+| Exit Game | Ejects the cart. Hidden when the card holds only one game |
+
+## The screen
+
+GBA games fill the screen at exactly 3x with a grid shader. Game Boy and Game Boy Color games sit in the middle of slot's own frame with the Simpletex shader. None of this is a setting.
+
+### Color correction
+
+The original screens were dim and washed out, and developers took this into account while making their games. Color
+correction pulls the colors back toward what you'd have seen on original hardware. It's off by default.
+
+<kbd>SELECT</kbd> + <kbd>Y</kbd> toggles it in game.
+
+### Game Boy palettes
+
+Original Game Boy games can be shown in other colors. <kbd>SELECT</kbd> + <kbd>L2</kbd> / <kbd>R2</kbd> step through them while you play:
+
+- **Auto** colors old games the way a Game Boy Color would.
+- **Grayscale**, **DMG Green**, **GB Pocket** and **GB Light** for the classics.
+- The 12 Game Boy Color presets and 32 Super Game Boy palettes.
+
+Palettes only apply to original Game Boy games.
+
+### Stretching
+
+Just like the OG, <kbd>L1</kbd> stretches Game Boy and Game Boy Color games to the edges of the screen. <kbd>R1</kbd> puts them
+back. slot remembers your pick per game.
+
+The frame is hidden while a game is stretched.
+
+### Overlays
+
+An overlay is an image drawn over every game of a system, and slot does not ship with any. See [Customization](customizing.md#overlays) for how to make and add them.
+
+### Brightness and blue light
+
+See [Controls](controls.md). Blue light warms the picture up for playing in the dark. Every brightness step keeps the backlight on, so the lowest one
+is still readable in the dark.
 
 ## Picking an emulator
 
@@ -45,10 +83,6 @@ Which should you use?
     If you switch cores, you won't be able to use your existing save states. They will be avaliable when you switch back. 
     
     Your battery save is shared, so in-game saves carry over.
-
-## Battery saves
-
-Games that save on the cart write to `Saves/`.
 
 ## Rumble
 
