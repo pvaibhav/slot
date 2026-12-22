@@ -4530,7 +4530,6 @@ impl App {
             Action::LidOpen => return self.wake(),
             Action::PowerPress => {
                 if self.link_active() {
-                    self.end_link();
                     return;
                 }
                 self.woke_on_press = matches!(self.phase, Phase::Doze { .. });
@@ -4539,6 +4538,7 @@ impl App {
                 }
                 return self.flush_resume();
             }
+            Action::PowerTap if self.link_active() => return,
             Action::PowerTap => return self.power_press(),
             Action::PowerHold => return self.hold_power(),
             Action::PowerOff => return,

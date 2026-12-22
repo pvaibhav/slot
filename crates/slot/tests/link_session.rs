@@ -321,39 +321,19 @@ fn ejecting_during_a_session_ends_it() {
 }
 
 #[test]
-fn a_power_press_ends_a_live_session_instead_of_flushing_only() {
+fn power_presses_and_taps_do_nothing_in_a_live_session() {
     let d = tmp_root_with_carts(&["Emerald"]);
     let mut a = app_playing_in(d.path(), "Emerald");
     a.begin_link(0);
     assert!(a.link_active());
 
     a.apply(Action::PowerPress);
-    assert!(!a.link_active(), "a power press must end a live session");
+    a.apply(Action::PowerTap);
+    assert!(a.link_active(), "a power tap must not end a live session");
     assert!(
         matches!(a.phase(), Phase::Playing { .. }),
-        "ending the session is not an eject or a doze"
+        "a power tap must not doze a live session"
     );
-
-    a.apply(Action::PowerPress);
-    assert!(!a.link_active());
-}
-
-#[test]
-fn a_power_tap_ends_a_live_session_and_dozes_in_the_same_tap() {
-    let d = tmp_root_with_carts(&["Emerald"]);
-    let mut a = app_playing_in(d.path(), "Emerald");
-    a.begin_link(0);
-    assert!(a.link_active());
-
-    a.apply(Action::PowerTap);
-    assert!(!a.link_active(), "a power tap must end a live session");
-    assert!(
-        matches!(a.phase(), Phase::Doze { .. }),
-        "ending the session must not leave the device awake behind the tap that closed it"
-    );
-
-    a.apply(Action::PowerTap);
-    assert!(matches!(a.phase(), Phase::Playing { .. }));
 }
 
 #[test]
@@ -484,7 +464,7 @@ fn ending_a_session_reaches_the_emulator_thread_too() {
     s.app_mut().begin_link(0);
     assert!(s.app().link_active());
 
-    step(&mut s, &mut now, Some(RawEvent::Down(Btn::Power)));
+    step(&mut s, &mut now, Some(RawEvent::Down(Btn::Lid)));
     assert!(
         !s.app().link_active(),
         "the app's own bookkeeping should have ended"
@@ -938,7 +918,7 @@ fn a_session_ended_on_this_device_shows_no_broken_badge() {
     let d = tmp_root_with_carts(&["Emerald"]);
     let mut app = common::app_playing_in(d.path(), "Emerald");
     app.begin_link(1);
-    app.apply(Action::PowerPress);
+    app.end_link();
     assert!(!app.link_active());
     assert_eq!(app.link_badge(), LinkBadge::Off);
 }
