@@ -209,6 +209,49 @@ const MOUTH_SPAN: (usize, usize) = (232, 488);
 const MOUTH_CUTS: [(usize, usize); 2] = [(276, 329), (391, 445)];
 #[cfg(feature = "nds")]
 pub const DS_MOUTH_W: u32 = 149;
+#[cfg(feature = "nds")]
+const SCOOP_TOP: usize = 29;
+#[cfg(feature = "nds")]
+const SCOOP_WALL: usize = 4;
+
+#[cfg(feature = "nds")]
+fn scoop_closed(mut px: Vec<u8>) -> Vec<u8> {
+    let w = SLOT_W as usize;
+    let at = |x: usize, y: usize| (y * w + x) * 4;
+    let mid = SCOOP_TOP / 2;
+    let Some(left) = (0..w).find(|&x| px[at(x, mid) + 3] < 255) else {
+        return px;
+    };
+    let right = (0..w)
+        .rev()
+        .find(|&x| px[at(x, mid) + 3] < 255)
+        .unwrap_or(left);
+    let ramp: Vec<[u8; 4]> = (left..=right)
+        .take_while(|&x| px[at(x, mid) + 3] > 0)
+        .map(|x| {
+            let i = at(x, mid);
+            [px[i], px[i + 1], px[i + 2], px[i + 3]]
+        })
+        .collect();
+    let (wall_l, wall_r) = (left - SCOOP_WALL, right + SCOOP_WALL);
+    for y in SCOOP_TOP..SLOT_H as usize {
+        for x in wall_l..=wall_r {
+            let from = at(x - wall_l, y);
+            let to = at(x, y);
+            px.copy_within(from..from + 4, to);
+        }
+    }
+    for (d, shade) in ramp.iter().enumerate().take(SCOOP_TOP) {
+        let y = SCOOP_TOP - 1 - d;
+        for x in left..=right {
+            let i = at(x, y);
+            if px[i + 3] < shade[3] {
+                px[i..i + 4].copy_from_slice(shade);
+            }
+        }
+    }
+    px
+}
 
 #[cfg(feature = "nds")]
 fn narrowed(src: &[u8]) -> Vec<u8> {
@@ -247,7 +290,7 @@ pub fn ds_slot_back() -> &'static [u8] {
 #[cfg(feature = "nds")]
 pub fn ds_slot_front() -> &'static [u8] {
     static P: OnceLock<Vec<u8>> = OnceLock::new();
-    P.get_or_init(|| narrowed(slot_front()))
+    P.get_or_init(|| scoop_closed(narrowed(slot_front())))
 }
 
 #[cfg(feature = "nds")]
@@ -259,7 +302,7 @@ pub fn ds_slot_back_light() -> &'static [u8] {
 #[cfg(feature = "nds")]
 pub fn ds_slot_front_light() -> &'static [u8] {
     static P: OnceLock<Vec<u8>> = OnceLock::new();
-    P.get_or_init(|| narrowed(slot_front_light()))
+    P.get_or_init(|| scoop_closed(narrowed(slot_front_light())))
 }
 
 pub fn slot_back() -> &'static [u8] {
