@@ -4239,7 +4239,7 @@ impl App {
 
     pub fn screen_shader(&self) -> Shader {
         match self.playing_platform() {
-            Platform::Gba | Platform::Gbav => Shader::Grid,
+            Platform::Gba | Platform::Gbav => Shader::Lcd3x,
             #[cfg(feature = "nds")]
             Platform::Nds => Shader::Off,
             Platform::Gb | Platform::Gbc => Shader::Simpletex,

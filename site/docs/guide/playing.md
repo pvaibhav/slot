@@ -29,7 +29,7 @@ Tap <kbd>MENU</kbd> while playing. The game pauses behind it.
 
 ## The screen
 
-GBA games fill the screen at exactly 3x with a grid shader. Game Boy and Game Boy Color games sit in the middle of slot's own frame with the Simpletex shader. None of this is a setting.
+GBA games fill the screen with an LCD shader, derived from Gigaherz's LCD3x. Game Boy and Game Boy Color games sit in the middle of slot's own frame with the Simpletex shader. None of this is a setting.
 
 ### Color correction
 

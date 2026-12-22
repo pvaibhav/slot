@@ -33,6 +33,9 @@ Underlying OS
 
 <div class="keys" markdown>
 
+LCD shader
+:   Derived from LCD3x, a public-domain shader by Gigaherz in the libretro shader collection
+
 Simpletex shader
 :   A port of simpletex_lcd by jdgleaver, using the line weighting of zfast_lcd_standard by Greg Hogan, from the libretro shader collection
 

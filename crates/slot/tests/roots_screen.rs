@@ -59,7 +59,7 @@ fn a_saved_shader_is_ignored() {
             ..SlotState::default()
         },
     );
-    assert_eq!(a.screen_effect(), ScreenEffect::Grid);
+    assert_eq!(a.screen_effect(), ScreenEffect::Lcd3x);
     let (_d, a) = playing(
         Platform::Gb,
         SlotState {
