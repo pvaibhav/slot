@@ -17,7 +17,7 @@ Press <kbd>Y</kbd> to heart the cart you're on.<br><br>Press <kbd>Y</kbd> again 
 
 ### Cart Studio { #cart-studio data-clip="studio.mp4" }
 
-Press <kbd>SELECT</kbd> to open the cart studio.<br>Print a new label when you are on Wi-Fi.<br>You can also change the shell color and finish.
+Press <kbd>SELECT</kbd> to open Cart Studio.<br>Print a new label when you are on Wi-Fi.<br>You can also change the shell color and finish,<br>and the shape of Game Boy carts.
 
 ### Pick an Emulator { #core-picker data-clip="core-picker.mp4" }
 

@@ -28,11 +28,6 @@ nav = [
       "guide/customizing.md",
       "guide/gamebit.md",
     ] },
-    { "Reference and Help" = [
-      "guide/settings.md",
-      "guide/storage.md",
-      "guide/troubleshooting.md",
-    ] },
   ] },
   { "Questions" = "questions.md" },
   { "Credits" = "credits.md" },

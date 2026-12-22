@@ -38,7 +38,7 @@
     guide: "tour/", buttons: "guide/controls/#defaults", controls: "guide/controls/#everywhere",
     "controls-carousel": "guide/controls/#carousel", "controls-in-game": "guide/controls/#in-game",
     "controls-switcher": "guide/save-states/#the-switcher",
-    questions: "questions/", faq: "questions/", "faq-games": "guide/storage/",
+    questions: "questions/", faq: "questions/", "faq-games": "guide/shelf/",
     "faq-shelf": "guide/customizing/", "faq-linking": "guide/linking/",
     "faq-requests": "questions/", shaders: "guide/playing/#the-screen",
     credits: "credits/", disclosure: "ai/"

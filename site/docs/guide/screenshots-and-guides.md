@@ -34,7 +34,7 @@ them. <kbd>B</kbd> or <kbd>SELECT</kbd> leaves without deleting.
 
 Once a screenshot is gone, it's gone.
 
-Screenshots are saved on the card, see [Storage Reference](storage.md#saves-and-states).
+Screenshots are saved on the card as `Screenshots/<system>/<game>/<date and time>.png`.
 
 ## Game Guides
 
@@ -63,5 +63,3 @@ You can also set a Guide shortcut under Controls. This is unbound by default.
 | <kbd>X</kbd>                    | Wrap         |
 | <kbd>MENU</kbd>                 | Help         |
 | <kbd>Y</kbd>                    | Close        |
-
-A guide opens at the largest size that shows 80 columns. Each guide remembers your place, size and wrap setting.

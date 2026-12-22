@@ -12,7 +12,7 @@ Once you are connected to a Wi-Fi network:
 2. The device prints a receipt with a QR code and a PIN.
 3. Scan the QR code on the receipt, or go to slot.local and enter the PIN.
 
-The PIN changes every time you open Gamebit. If you close it and open it again, the page will ask for the new one.
+The PIN changes every time you open Gamebit.
 
 Some routers do not honor / support mDNS. If `slot.local` doesn't load, use the device IP shown instead.
 
@@ -20,7 +20,7 @@ Press <kbd>B</kbd> on the device to stop Gamebit and go back to the menu.
 
 ## Games
 
-The Games tab lists your platforms. Open one to see its games in a card or list view.
+The Games tab lists your platforms. Open one to see its games in a card or table view.
 
 Use Upload ROMs or drop files on the page to add games. Select lets you delete several at once.
 
@@ -28,13 +28,11 @@ Open a game to rename it, delete it, or manage its files. Deleting a game remove
 
 ## Saves
 
-The Saves tab on a game lists its save files. You can upload, download and delete them. slot supports `.sav` or `.srm` files.
+The Saves tab on a game lists its save files.
 
 !!! warning "Uploaded saves and auto-loaded states"
 
     If the game has a save state it will be auto-loaded and not read the newly uploaded save. Hold <kbd>A</kbd> the next time you start the game to use the save.
-
-The Save States tab shows your save states with their previews, and you can delete them.
 
 ## Labels
 
@@ -52,6 +50,7 @@ The Guides tab on a game takes `.txt` files up to 4 MB. See [Game Guides](screen
 
 ## Other tabs
 
+- **Video**, on Game Boy Advance, lists the Game Boy Advance Video games in `Games/GBAV`.
 - **Overlays**, on each platform, uploads and removes that system's overlay. See [Overlays](customizing.md#overlays).
 - **BIOS**, on each platform. BIOS files are optional. See [BIOS](playing.md#bios).
 - **Boot Logo**, under Customization. Upload a `.bmp`, or pick Use slot logo to go back. See [Boot logo](customizing.md#boot-logo).

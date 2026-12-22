@@ -16,6 +16,8 @@ The OTA updater for a new release of slot or BaseOS.
 
 If updates are available, they show up as a cart.
 
+A BaseOS update wants 20% battery or the charger plugged in. Below that, slot says "Battery is low". Press <kbd>A</kbd> to install anyway.
+
 </details>
 
 <details class="way" id="manual" markdown>

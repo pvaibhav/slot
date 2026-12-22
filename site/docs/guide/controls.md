@@ -2,10 +2,8 @@
 
 Two submenus for adjusting controls can be found in Settings → Controls.
 
-- **In-Game**: which console button each button on your device presses. This is where you'd swap A and B, or move Turbo A and Turbo B off X and Y.
-- **Shortcuts**: everything you do with a chord in game. Save and load states, reset the game, open its guide, brightness, blue light, palettes, color correction, screenshots, fast-forward, rewind and the [solar sensor](playing.md#solar-sensor).
-
-Both apply globally. The shelf and collection keys are fixed.
+- **In-Game**: Maps physical controls on your device to in-game buttons.
+- **Shortcuts**: Save and load states, reset the game, open its guide, brightness, blue light, palettes, color correction, screenshots, fast-forward, rewind and the [solar sensor](playing.md#solar-sensor).
 
 ## Changing a button
 
@@ -19,17 +17,11 @@ It will say `Recording` while it waits for you to press a button or buttons.
 | <kbd>X</kbd> | Clear it, so nothing does it |
 | <kbd>Y</kbd> | Reset the whole page to the defaults |
 
-Shortcuts take a single button or two held together, like <kbd>L1</kbd> + <kbd>R1</kbd>. In-Game takes a single button or <kbd>MENU</kbd> plus a button.
+Shortcuts take a single button, two held together like <kbd>L1</kbd> + <kbd>R1</kbd>, or <kbd>MENU</kbd> plus a button. In-Game takes a single button or <kbd>MENU</kbd> plus a button.
 
 <kbd>SELECT</kbd>, <kbd>START</kbd> and <kbd>MENU</kbd> only work as the first button of a chord.
 
-If two rows end up on the same button, both get a warning triangle and slot shows a toast saying what it clashes with.
-
-## How chords work in game
-
-<kbd>SELECT</kbd> is still a button your game needs, so slot waits a moment before deciding. Press <kbd>SELECT</kbd> and then the second button within about half a second and you get the shortcut. Otherwise the game gets <kbd>SELECT</kbd>.
-
-For other chords, the first button goes to the game straight away and the second fires the shortcut.
+If two rows end up on the same button, both get a warning triangle and a toast saying what it clashes with.
 
 ## Default Controls
 
@@ -84,6 +76,9 @@ Hold <kbd>A</kbd>
 
 <kbd>START</kbd>
 :   Choose which emulator runs the cart
+
+<kbd>SELECT</kbd>
+:   Open Cart Studio for the selected game
 
 Hold <kbd>Y</kbd>
 :   Add the game to a collection
@@ -162,10 +157,6 @@ Hold <kbd>Y</kbd>
 
 </div>
 
-## Volume
-
-The speaker and headphones each keep their own volume level and mute status.
-
 ## The left stick
 
-On devices with a left stick, it works as the D-pad.
+On the RG 34XXSP the left stick is mapped to the D-pad.

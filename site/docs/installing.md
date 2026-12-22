@@ -35,7 +35,7 @@ hide:
 4.  Copy it onto your SD card
     { .step-title role="heading" aria-level="3" }
 
-    Eject the SD card from `SD1` and connect it back to your computer. Unzip the release zip you downloaded and copy the contents to the root of the SD card.
+    Eject the SD card from `SD1` and connect it back to your computer. Unzip the release zip you downloaded. It holds one folder, `slot-vX.Y.Z`. Copy what's inside that folder to the root of the SD card.
 
 5.  Add your games
     { .step-title role="heading" aria-level="3" }
@@ -80,7 +80,7 @@ hide:
 
     Prepare your second SD card by formatting it to `FAT32` or `exFAT` with a `Master Boot Record (MBR)` partition scheme.
 
-    Once formatted, unzip the release zip you downloaded and copy the contents to the second SD card.
+    Once formatted, unzip the release zip you downloaded. It holds one folder, `slot-vX.Y.Z`. Copy what's inside that folder to the root of the second SD card.
 
 4.  Add your games
     { .step-title role="heading" aria-level="3" }

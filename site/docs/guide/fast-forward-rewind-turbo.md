@@ -6,11 +6,9 @@ Hold <kbd>R2</kbd> to fast-forward.
 
 Double tap <kbd>R2</kbd> to lock it on. Press it again to unlock.
 
-If you'd rather toggle it with one press, bind FF Toggle in [Shortcuts](controls.md). Fast Forward and FF Toggle can't share a button, so binding one clears the other.
+If you'd rather toggle it with one press, bind FF Toggle in [Shortcuts](controls.md).
 
-Fast-forward runs at up to 6x.
-
-Heavier games, and mGBA more than gpSP, top out lower.
+Fast-forward runs at up to 6x. gpSP is lighter than mGBA, so it gets closer to 6x.
 
 Fast forward is always muted because it sounds like chipmunks and drives me nuts.
 

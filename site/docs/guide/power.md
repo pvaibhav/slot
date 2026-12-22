@@ -9,8 +9,7 @@ Leave it shut and slot powers off after 3 minutes. Next time you power on, it bo
 
 ## No lid?
 
-On devices without a lid, tap <kbd>POWER</kbd> to sleep and tap it again to wake. It powers off after 3 minutes the
-same way.
+On devices without a lid, tap <kbd>POWER</kbd> to sleep and tap it again to wake. It powers off after 3 minutes.
 
 ## Powering off
 
@@ -21,19 +20,3 @@ When the battery hits 5%, and you're not charging, slot saves and powers off by 
 ## Restarting
 
 Settings → About, then press <kbd>X</kbd>.
-
-## The clock
-
-The first time slot boots, or if the clock ever reads as long ago, it asks you to set the time. You can change it later
-from Date & Time in Settings → General.
-
-| Row   | Does                                            |
-|-------|-------------------------------------------------|
-| Date  | Month, day and year                             |
-| Time  | Hour and minute                                 |
-| City  | Your time zone, picked from a list of 50 cities |
-| Clock | 12-Hour or 24-Hour                              |
-
-Pick the city nearest you that shares your time zone. slot moves the clock for daylight saving on its own.
-
-Games with a clock on the cart, like Pokémon Gold, Silver, Crystal, Ruby and Sapphire, use it.

@@ -17,17 +17,16 @@ Double tap <kbd>MENU</kbd> in game, or pick States from the in-game menu. Your s
 | <kbd>Left</kbd> / <kbd>Right</kbd> | Flick through the states |
 | <kbd>A</kbd> | Load the one on screen |
 | <kbd>Y</kbd> | Delete the one on screen |
-| <kbd>X</kbd> | Undo the last save or load |
+| <kbd>X</kbd> | Undo the last save, load or reset |
 | <kbd>B</kbd> | Back to the game |
-
-Deleting a state requires confirmation. If you are sure press <kbd>X</kbd> to delete it. Note: once it's gone, it's gone.
 
 ## Undo
 
-Saved over a good moment? Loaded the wrong one? Open the menu and select `Undo Load` or `Undo Save` within 30 seconds.
+Saved over a good moment? Loaded the wrong one? Reset by mistake? Open the menu and select `Undo Save`, `Undo Load` or `Undo Reset` within 30 seconds.
 
 - Undoing a save removes the state you just made, and brings back the one it pushed out if you were already at 10.
 - Undoing a load puts the game back the way it was before you loaded.
+- Undoing a reset puts the game back the way it was before the reset.
 
 ## The resume state
 
@@ -44,5 +43,3 @@ slot writes it:
 ## States and cores
 
 States are tied to the emulator that made them. See [Picking an emulator](playing.md#picking-an-emulator).
-
-States live in `States/`. See [Storage Reference](storage.md).

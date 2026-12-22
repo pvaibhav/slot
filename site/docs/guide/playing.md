@@ -6,8 +6,6 @@ Tap <kbd>A</kbd> on a cart to insert it. If you've played it before, you pick up
 
 Hold <kbd>A</kbd> to start the game fresh. The game will launch without autoloading your save state.
 
-To restart a game while you're playing it, bind Reset Game in [Shortcuts](controls.md). Pressed it by mistake? Open the menu and select `Undo Reset` within 30 seconds.
-
 ## Ejecting
 
 Hold <kbd>MENU</kbd> to eject the cart and go back to the shelf. 
@@ -21,48 +19,13 @@ Tap <kbd>MENU</kbd> while playing. The game pauses behind it.
 | Row | Does |
 | --- | --- |
 | Resume | Back to the game |
-| States | Opens the [save state switcher](save-states.md) |
 | Undo Save, Undo Load, Undo Reset | Shown for 30 seconds after you save, load or reset |
-| Screenshots | Opens the [screenshot gallery](screenshots-and-guides.md#screenshots) |
+| States | Opens the [save state switcher](save-states.md). Hidden when the game has no states |
+| Screenshots | Opens the [screenshot gallery](screenshots-and-guides.md#screenshots). Hidden when the game has none |
 | Guide | Opens the game's [guide](screenshots-and-guides.md#game-guides), if it has one |
 | Exit Game | Ejects the cart. Hidden when the card holds only one game |
 
-## The screen
-
-GBA games fill the screen with an LCD shader, derived from Gigaherz's LCD3x. Game Boy and Game Boy Color games sit in the middle of slot's own frame with the Simpletex shader. None of this is a setting.
-
-### Color correction
-
-The original screens were dim and washed out, and developers took this into account while making their games. Color
-correction pulls the colors back toward what you'd have seen on original hardware. It's off by default.
-
-<kbd>SELECT</kbd> + <kbd>Y</kbd> toggles it in game.
-
-### Game Boy palettes
-
-Original Game Boy games can be shown in other colors. <kbd>SELECT</kbd> + <kbd>L2</kbd> / <kbd>R2</kbd> step through them while you play:
-
-- **Auto** colors old games the way a Game Boy Color would.
-- **Grayscale**, **DMG Green**, **GB Pocket** and **GB Light** for the classics.
-- The 12 Game Boy Color presets and 32 Super Game Boy palettes.
-
-Palettes only apply to original Game Boy games.
-
-### Stretching
-
-Just like the OG, <kbd>L1</kbd> stretches Game Boy and Game Boy Color games to the edges of the screen. <kbd>R1</kbd> puts them
-back. slot remembers your pick per game.
-
-The frame is hidden while a game is stretched.
-
-### Overlays
-
-An overlay is an image drawn over every game of a system, and slot does not ship with any. See [Customization](customizing.md#overlays) for how to make and add them.
-
-### Brightness and blue light
-
-See [Controls](controls.md). Blue light warms the picture up for playing in the dark. Every brightness step keeps the backlight on, so the lowest one
-is still readable in the dark.
+States, Screenshots and Guide are hidden while you're [linked](linking.md).
 
 ## Picking an emulator
 

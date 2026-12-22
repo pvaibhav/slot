@@ -8,19 +8,15 @@ hide:
 
 ### Which devices does slot run on?
 
-<div class="devices" markdown>
+slot supports the Anbernic RG SP, RG 34XXSP and RG 34XX.
 
-| Device                | Since Version |
-|-----------------------|---------------|
-| Anbernic RG SP        | Always        |
-| Anbernic RG 34XX      | 1.4.0         |
-| Anbernic RG 34XXSP    | 1.4.0         |
+### What about my non-3:2 devices?
 
-</div>
+Use v1.16.1, find an existing fork or make a new fork to join the 100+ others.
 
-### What about my RG 35XXSP, RG 35XX Plus, RG 35XX-H, RG 35XX Pro or RG 28XX?
+slot is a dumb throwaway project that was meant to be a burnout recovery side quest.
 
-slot only runs on 3:2 screens now. Those devices stop at v1.16.1.
+The added complexity and complaints from non-3:2 users were contributing to more burnout so I am no longer supporting them.
 
 ### Will slot run anything other than GBA?
 
@@ -48,6 +44,10 @@ No, and that is the whole point of the carousel! Curate your games or use a diff
 
 No. Use the headphone jack.
 
+### Will more shaders be added?
+
+No.
+
 ### What about real deep sleep?
 
 In my testing I've found the H700's deep sleep to be both unreliable and an energy hog.
@@ -55,7 +55,7 @@ In my testing I've found the H700's deep sleep to be both unreliable and an ener
 Given that BaseOS boots in under 5 seconds I feel like this isn't a big loss.
 
 ### Do you accept contributions?
-No.
+No. Fork it, spend 30 minutes adding unnecessary features, and make 12 Reddit posts about it.
 
 ### Do you accept suggestions?
 Not anymore.
