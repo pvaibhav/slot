@@ -486,3 +486,49 @@ fn a_usb_dac_replaces_the_onboard_codec() {
         ["plug:default", "hw:0,0"]
     );
 }
+
+struct CountingSink {
+    ring: std::sync::Arc<Ring>,
+    opens: std::sync::Arc<std::sync::atomic::AtomicUsize>,
+    closes: std::sync::Arc<std::sync::atomic::AtomicUsize>,
+}
+
+impl AudioSink for CountingSink {
+    fn open(&mut self, sample_rate: u32) -> Result<(), slot::audio::AudioError> {
+        self.ring.reopen(sample_rate);
+        self.opens
+            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        Ok(())
+    }
+
+    fn ring(&self) -> std::sync::Arc<Ring> {
+        self.ring.clone()
+    }
+
+    fn close(&mut self) {
+        self.closes
+            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    }
+}
+
+#[test]
+fn going_to_the_background_lets_the_audio_device_go_and_coming_back_opens_it() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    let d = tempfile::tempdir().unwrap();
+    let opens = std::sync::Arc::new(AtomicUsize::new(0));
+    let closes = std::sync::Arc::new(AtomicUsize::new(0));
+    let sink = CountingSink {
+        ring: std::sync::Arc::new(Ring::new(ring_capacity(OUTPUT_HZ))),
+        opens: opens.clone(),
+        closes: closes.clone(),
+    };
+    let mut f = slot::frontend::Frontend::boot_with(
+        Box::new(slot_power::SimPlatform::at(d.path().to_path_buf())),
+        Box::new(sink),
+    );
+    let opened = opens.load(Ordering::Relaxed);
+    f.close_audio();
+    assert_eq!(closes.load(Ordering::Relaxed), 1);
+    f.reopen_audio();
+    assert_eq!(opens.load(Ordering::Relaxed), opened + 1);
+}

@@ -38,6 +38,7 @@ type SwapInterval = unsafe extern "C" fn(Ptr, i32) -> u32;
 type GetProcAddress = unsafe extern "C" fn(*const c_char) -> *const c_void;
 type GetError = unsafe extern "C" fn() -> i32;
 type Terminate = unsafe extern "C" fn(Ptr) -> u32;
+type DestroySurface = unsafe extern "C" fn(Ptr, Ptr) -> u32;
 
 pub(crate) struct Egl {
     pub(crate) get_display: GetDisplay,
@@ -54,6 +55,8 @@ pub(crate) struct Egl {
     pub(crate) get_proc_address: GetProcAddress,
     pub(crate) get_error: GetError,
     pub(crate) terminate: Terminate,
+    #[cfg_attr(not(target_os = "android"), allow(dead_code))]
+    pub(crate) destroy_surface: DestroySurface,
     pub(crate) lib: Library,
 }
 
@@ -146,6 +149,7 @@ impl Egl {
                 get_proc_address: sym(&lib, "eglGetProcAddress")?,
                 get_error: sym(&lib, "eglGetError")?,
                 terminate: sym(&lib, "eglTerminate")?,
+                destroy_surface: sym(&lib, "eglDestroySurface")?,
                 lib,
             })
         }

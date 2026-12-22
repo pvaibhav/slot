@@ -14,7 +14,7 @@ use slot_power::SimPlatform;
 use slot_store::{read_slot_state, write_slot_state};
 
 const FIXTURE: &str = "tests/fixtures/layout_golden.txt";
-const PANELS: [(u32, u32); 1] = [(720, 480)];
+const PANELS: [(u32, u32); 2] = [(720, 480), (960, 640)];
 const DT: f32 = 1.0 / 60.0;
 
 struct Script(VecDeque<Vec<RawEvent>>);

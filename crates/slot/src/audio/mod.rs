@@ -1,3 +1,5 @@
+#[cfg(all(feature = "android", target_os = "android"))]
+mod aaudio;
 mod alsa;
 #[cfg(feature = "host")]
 mod host;
@@ -11,6 +13,8 @@ mod stub;
 mod usb;
 pub mod volume;
 
+#[cfg(all(feature = "android", target_os = "android"))]
+pub use aaudio::AAudioSink;
 pub use alsa::AlsaSink;
 #[cfg(feature = "host")]
 pub use host::HostAudio;
@@ -41,7 +45,12 @@ pub fn open_sink() -> Box<dyn AudioSink> {
     Box::new(HostAudio::new())
 }
 
-#[cfg(not(feature = "host"))]
+#[cfg(all(feature = "android", target_os = "android"))]
+pub fn open_sink() -> Box<dyn AudioSink> {
+    Box::new(AAudioSink::new())
+}
+
+#[cfg(not(any(feature = "host", all(feature = "android", target_os = "android"))))]
 pub fn open_sink() -> Box<dyn AudioSink> {
     Box::new(AlsaSink::new())
 }

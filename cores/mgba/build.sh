@@ -6,7 +6,7 @@ here="$(cd "$(dirname "$0")" && pwd)"
 device_cflags="-flto=auto"
 
 usage() {
-	echo "usage: $0 stamp COMMIT | build COMMIT WORKDIR OUT" >&2
+	echo "usage: $0 stamp COMMIT | build COMMIT WORKDIR OUT | android-stamp COMMIT | build-android COMMIT WORKDIR OUT" >&2
 	exit 2
 }
 
@@ -70,6 +70,37 @@ build() {
 	exit 1
 }
 
+android_stamp() {
+	stamp "$1"
+	echo "recipe=cmake android.toolchain.cmake ANDROID_ABI=arm64-v8a ANDROID_PLATFORM=android-31"
+}
+
+build_android() {
+	commit="$1" work="$2" out="$3"
+	src="$work/mgba"
+	obj="$work/build-android"
+
+	mkdir -p "$src"
+	[ -d "$src/.git" ] || git init -q "$src"
+	git -C "$src" cat-file -e "$commit^{commit}" 2>/dev/null ||
+		git -C "$src" fetch -q --depth 1 https://github.com/libretro/mgba "$commit"
+	git -C "$src" checkout -q --force --detach "$commit"
+	git -C "$src" clean -q -fdx
+	for p in "$here"/*.patch; do
+		git -C "$src" apply "$p"
+	done
+
+	rm -rf "$obj"
+	cmake -S "$src" -B "$obj" -DLIBMGBA_ONLY=ON -DBUILD_LIBRETRO=ON -DCMAKE_BUILD_TYPE=Release \
+		-DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK/build/cmake/android.toolchain.cmake" \
+		-DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-31 >/dev/null
+	cmake --build "$obj" --target mgba_libretro --parallel "$(getconf _NPROCESSORS_ONLN)" >/dev/null
+
+	mkdir -p "$(dirname "$out")"
+	cp "$obj/mgba_libretro.so" "$out"
+	android_stamp "$commit" >"$out.meta"
+}
+
 case "${1:-}" in
 stamp)
 	[ $# -eq 2 ] && [ -n "$2" ] || usage
@@ -78,6 +109,14 @@ stamp)
 build)
 	[ $# -eq 4 ] && [ -n "$2" ] && [ -n "$3" ] && [ -n "$4" ] || usage
 	build "$2" "$3" "$4"
+	;;
+android-stamp)
+	[ $# -eq 2 ] && [ -n "$2" ] || usage
+	android_stamp "$2"
+	;;
+build-android)
+	[ $# -eq 4 ] && [ -n "$2" ] && [ -n "$3" ] && [ -n "$4" ] || usage
+	build_android "$2" "$3" "$4"
 	;;
 *)
 	usage

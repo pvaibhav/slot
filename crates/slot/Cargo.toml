@@ -9,6 +9,7 @@ license.workspace = true
 default = ["host"]
 host = ["dep:winit", "dep:cpal", "dep:gilrs", "slot-gfx/host"]
 device = ["slot-gfx/device"]
+android = []
 romm = []
 nds = ["slot-store/nds", "slot-ui/nds"]
 

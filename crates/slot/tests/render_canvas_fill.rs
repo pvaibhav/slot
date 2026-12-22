@@ -120,7 +120,7 @@ fn the_wallpaper_covers_every_corner() {
     let Some((_s, mut c)) = compositor() else {
         return;
     };
-    for panel in [(1024, 768)] {
+    for panel in [(1024, 768), (960, 640)] {
         let shown = shelf(&mut c, panel, &[]);
         let (w, h) = (panel.0 as usize, panel.1 as usize - 58);
         for (x, y) in [(0, 0), (w - 8, 0), (0, h - 8), (w - 8, h - 8)] {
@@ -260,7 +260,7 @@ fn contact_sheet() {
     let Some((_s, mut c)) = compositor() else {
         return;
     };
-    for panel in [(720, 720), (1024, 768)] {
+    for panel in [(720, 720), (1024, 768), (960, 640)] {
         shelf(&mut c, panel, &[]);
         shelf(&mut c, panel, &[Btn::Menu]);
         shelf(&mut c, panel, &[Btn::Menu, Btn::A]);

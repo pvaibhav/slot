@@ -1533,6 +1533,14 @@ impl Frontend {
         self.session.app_mut().repair();
     }
 
+    pub fn close_audio(&mut self) {
+        self.session.close_audio();
+    }
+
+    pub fn reopen_audio(&mut self) {
+        self.session.reopen_audio();
+    }
+
     pub fn poweroff(&mut self) {
         self.session.close_audio();
         self.session.app_mut().poweroff();
@@ -1551,7 +1559,12 @@ fn wifi_worker(root: &std::path::Path) -> crate::wifi::Wifi {
     crate::wifi::sp::device_wifi(root)
 }
 
-#[cfg(not(feature = "device"))]
+#[cfg(feature = "android")]
+fn wifi_worker(_root: &std::path::Path) -> crate::wifi::Wifi {
+    crate::wifi::Wifi::spawn(Box::new(crate::wifi::Fake::new(vec![], &[])))
+}
+
+#[cfg(not(any(feature = "device", feature = "android")))]
 fn wifi_worker(_root: &std::path::Path) -> crate::wifi::Wifi {
     crate::wifi::Wifi::spawn(Box::new(crate::wifi::Fake::joined()))
 }
@@ -2472,6 +2485,10 @@ fn sync_about(app: &mut App, compositor: &mut Compositor, state: &mut AboutFace)
         version: build.version,
         baseos: baseos.as_deref(),
         model: &model,
+        maker: match app.on_android() {
+            true => slot_ui::Maker::Konkr,
+            false => slot_ui::Maker::Anbernic,
+        },
     };
     let face = match crate::baseos::var("BASEOS_TARGET").as_deref() {
         Some("rgdsplus") => slot_ui::ds_sticker_face(&fields),

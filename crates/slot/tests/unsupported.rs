@@ -7,9 +7,14 @@ fn three_by_two_panels_are_supported() {
 
 #[test]
 fn other_panels_are_not() {
-    for panel in [(640, 480), (960, 640), (720, 720), (480, 640), (1280, 720)] {
+    for panel in [(640, 480), (720, 720), (480, 640), (1280, 720)] {
         assert!(!supported_panel(panel), "{panel:?}");
     }
+}
+
+#[test]
+fn the_konkr_panel_is_supported_only_on_android() {
+    assert_eq!(supported_panel((960, 640)), cfg!(feature = "android"));
 }
 
 #[cfg(target_os = "macos")]

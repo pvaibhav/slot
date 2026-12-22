@@ -11,6 +11,7 @@ Make it your screen size:
   RG SP                   720 x 480
   RG 34XX                 720 x 480
   RG 34XXSP               720 x 480
+  KONKR Pocket Advance    720 x 480
 
 Other sizes are scaled to fill the screen and cropped from the centre.
 

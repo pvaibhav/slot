@@ -89,7 +89,7 @@ impl Session {
             return;
         }
         let mut samples = sfx.render(rate);
-        crate::audio::volume::apply(&mut samples, self.app.output_volume());
+        crate::audio::volume::apply(&mut samples, self.app.applied_volume());
         ring.mix(&samples);
     }
 
@@ -123,6 +123,12 @@ impl Session {
 
     pub fn close_audio(&mut self) {
         self.sink.close();
+    }
+
+    pub fn reopen_audio(&mut self) {
+        if let Err(e) = self.sink.open(crate::audio::OUTPUT_HZ) {
+            eprintln!("slot: audio: {e}");
+        }
     }
 
     pub fn rumble(&mut self, strength: u16) {
@@ -330,7 +336,7 @@ impl Session {
             Action::VolumeUp | Action::VolumeDown | Action::MuteToggle
         ) {
             if let Some(emu) = &self.emu {
-                emu.set_volume(self.app.output_volume());
+                emu.set_volume(self.app.applied_volume());
             }
         }
         if menu || self.overlaid() {
@@ -349,7 +355,7 @@ impl Session {
         self.bridge_link(|app| app.update(dt));
         self.sink.hold_open(self.app.headphones());
         if let Some(emu) = &self.emu {
-            emu.set_volume(self.app.output_volume());
+            emu.set_volume(self.app.applied_volume());
         }
         if let Some((client_id, transport)) = self.app.take_link_transport() {
             match &self.emu {
@@ -671,7 +677,7 @@ impl Session {
             emu.refuse_resume();
         }
         self.app.set_resume_unread(resume_unread);
-        emu.set_volume(self.app.output_volume());
+        emu.set_volume(self.app.applied_volume());
         emu.set_driven(self.driven);
         emu.set_fixed_present(self.fixed_present);
         self.app.set_snapshot(Box::new(emu.snapshot()));

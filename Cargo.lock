@@ -2311,6 +2311,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "slot-android"
+version = "0.1.0"
+dependencies = [
+ "android-activity",
+ "jni 0.21.1",
+ "libc",
+ "slot",
+ "slot-gfx",
+ "slot-input",
+ "slot-power",
+ "slot-store",
+]
+
+[[package]]
 name = "slot-gfx"
 version = "0.1.0"
 dependencies = [

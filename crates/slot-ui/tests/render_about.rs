@@ -16,6 +16,10 @@ fn render_about() {
         version: "0.1.0",
         baseos: Some("1.5.2"),
         model: &model,
+        maker: match std::env::var("SCRATCH_KONKR").is_ok() {
+            true => slot_ui::Maker::Konkr,
+            false => slot_ui::Maker::Anbernic,
+        },
     };
     let label = match std::env::var("SCRATCH_DS").is_ok() {
         true => slot_ui::ds_sticker_face(&fields),

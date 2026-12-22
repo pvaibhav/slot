@@ -71,7 +71,7 @@ fn game_boy_on_the_ds_plus_uses_the_chosen_values() {
 
 #[test]
 fn the_reference_panels_keep_their_own_path() {
-    for canvas in [(720, 480)] {
+    for canvas in [(720, 480), (960, 640)] {
         for picture in [GBA, GB] {
             assert_eq!(
                 row(canvas, picture),

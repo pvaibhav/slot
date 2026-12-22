@@ -35,6 +35,11 @@ fn the_canvas_is_720_by_480_on_a_panel_that_is_not_4_by_3() {
 }
 
 #[test]
+fn the_konkr_panel_draws_the_720_by_480_layout() {
+    assert_eq!(Canvas::of((960, 640)), Canvas { w: 720.0, h: 480.0 });
+}
+
+#[test]
 fn the_window_of_a_wider_texture_is_its_centre_and_a_fitting_one_is_whole() {
     let native = Canvas { w: 640.0, h: 480.0 };
     assert_eq!(

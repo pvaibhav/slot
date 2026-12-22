@@ -365,10 +365,11 @@ fn select_start_on_about_still_restarts() {
 }
 
 #[test]
-fn tools_sits_between_screen_and_about() {
+fn tools_and_apps_sit_between_screen_and_about() {
     let at = |row| QuickRow::MAIN.iter().position(|r| *r == row);
     assert_eq!(at(QuickRow::Network), at(QuickRow::Screen).map(|i| i + 1));
-    assert_eq!(at(QuickRow::About), at(QuickRow::Network).map(|i| i + 1));
+    assert_eq!(at(QuickRow::Apps), at(QuickRow::Network).map(|i| i + 1));
+    assert_eq!(at(QuickRow::About), at(QuickRow::Apps).map(|i| i + 1));
     assert_eq!(QuickRow::Network.label(), "Tools");
     assert_eq!(QuickRow::General.label(), "General");
     assert_eq!(QuickRow::WIFI, [QuickRow::WifiPower, QuickRow::Networks]);
@@ -475,6 +476,7 @@ fn no_wifi_hardware_hides_tools_and_wifi() {
     assert!(hidden.contains(&QuickRow::Network));
     assert!(hidden.contains(&QuickRow::Wifi));
     assert!(!QuickRow::MAIN.iter().any(|r| *r != QuickRow::Network
+        && *r != QuickRow::Apps
         && (cfg!(feature = "nds") || *r != QuickRow::Screen)
         && hidden.contains(r)));
 }
@@ -1302,6 +1304,20 @@ fn ds_keeps_its_own_overlay_pick() {
         Some("grid")
     );
     assert_eq!(a.resolved_overlay(slot_store::Platform::Gba), None);
+}
+
+#[test]
+fn android_about_has_no_restart() {
+    let (_d, mut a, _) = on_carousel();
+    a.set_on_android(true);
+    open_at(&mut a, QuickRow::About);
+    press(&mut a, Btn::A);
+    assert!(matches!(a.phase(), Phase::About), "{:?}", a.phase());
+    press(&mut a, Btn::X);
+    assert!(!a.restarting(), "X restarted on Android");
+    a.apply(slot_input::Action::Restart);
+    assert!(!a.restarting(), "the chord restarted on Android");
+    assert!(!a.restart_chord());
 }
 
 #[cfg(feature = "nds")]

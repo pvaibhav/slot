@@ -58,7 +58,7 @@ fn a_long_label_is_set_as_large_as_a_short_one() {
 fn the_rows_run_in_the_order_the_user_chose() {
     assert_eq!(
         QuickRow::MAIN.map(QuickRow::label),
-        ["General", "Controls", "Screen", "Tools", "About"]
+        ["General", "Controls", "Screen", "Tools", "Apps", "About"]
     );
     assert_eq!(
         QuickRow::GENERAL.map(QuickRow::label),
@@ -142,7 +142,8 @@ fn the_rows_run_in_the_order_the_user_chose() {
             QuickRow::RommServer,
             QuickRow::RommPort,
             QuickRow::RommPair,
-            QuickRow::RommDisconnect
+            QuickRow::RommDisconnect,
+            QuickRow::Apps,
         ]
     );
     for page in [
@@ -402,7 +403,7 @@ fn server_sits_first_on_the_tools_page() {
     assert_eq!(QuickRow::Network.child(), Some(QuickRow::Server));
     assert!(!QuickRow::MAIN.contains(&QuickRow::Server));
     assert_eq!(QuickRow::Server.parent(), Some(QuickRow::Network));
-    assert_eq!(QuickRow::MAIN.len(), 5);
+    assert_eq!(QuickRow::MAIN.len(), 6);
     assert_eq!(QuickRow::NETWORK.len(), tools_labels().len());
     assert_eq!(QuickRow::Server.label(), "Gamebit");
     assert!(QuickRow::Server.opens());

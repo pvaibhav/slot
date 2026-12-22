@@ -143,7 +143,7 @@ fn the_receipt_at_scale_one_is_unchanged() {
 }
 
 #[test]
-fn a_scaled_receipt_is_drawn_at_its_panel_pixels() {
+fn the_konkr_receipt_is_drawn_at_its_panel_pixels() {
     let s = 4.0 / 3.0;
     let m = modules(URL);
     let t = text(Some("SLOT.LOCAL:2003"), "192.168.1.42:2003");
@@ -166,7 +166,7 @@ fn a_scaled_receipt_is_drawn_at_its_panel_pixels() {
 }
 
 #[test]
-fn the_dots_and_the_type_stay_in_step_when_scaled() {
+fn the_dots_and_the_type_stay_in_step_at_the_konkr_scale() {
     let big = slot_ui::receipt_face_at(
         &modules(URL),
         &text(Some("SLOT.LOCAL:2003"), "192.168.1.42:2003"),

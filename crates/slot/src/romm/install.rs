@@ -145,7 +145,7 @@ pub fn install(
     if !is_zip && !platform.accepts(Path::new(&name)) {
         return failed(UNSUPPORTED_FILE);
     }
-    let games = root.join("Games").join(platform.dir_name());
+    let games = slot_store::games_dir(root, platform);
     if !is_zip && is_installed(&games, &name) {
         return Ok(Finished {
             outcome: Outcome::AlreadyInstalled,

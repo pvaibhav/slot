@@ -66,6 +66,13 @@ fn hide_empty_pages(mut hidden: Vec<QuickRow>) -> Vec<QuickRow> {
     }
 }
 
+pub const ANDROID_HIDDEN: [QuickRow; 5] = [
+    QuickRow::Wifi,
+    QuickRow::DateTime,
+    QuickRow::CheckUpdates,
+    QuickRow::Brightness,
+    QuickRow::PlayBrightness,
+];
 pub const CLASH_MARK: &str = "!";
 
 #[derive(Copy, Clone, Debug)]
@@ -441,6 +448,9 @@ pub enum Phase {
     Unwrap {
         stem: String,
     },
+    Apps {
+        at: usize,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -788,6 +798,7 @@ pub struct App {
     wifi_held: bool,
     wifi_boot_blocked: bool,
     wifi_probe: Option<(PathBuf, Millis)>,
+    on_android: bool,
     core_stale: bool,
     studio_saving: Option<String>,
     studio_write: Option<(std::thread::JoinHandle<bool>, Box<crate::studio::Studio>)>,
@@ -840,6 +851,8 @@ pub struct App {
     print_cues: Vec<Cue>,
     rescanned: bool,
     stale_labels: Vec<Cart>,
+    apps: crate::apps::Apps,
+    rescan: crate::rescan::Rescan,
     fetch_landed: Vec<ArtLanded>,
     fetch_relabeled: usize,
     art_pending: usize,
@@ -1015,6 +1028,7 @@ impl App {
             wifi_held: false,
             wifi_boot_blocked: false,
             wifi_probe: None,
+            on_android: false,
             core_stale: false,
             studio_saving: None,
             studio_write: None,
@@ -1067,6 +1081,8 @@ impl App {
             print_cues: Vec::new(),
             rescanned: false,
             stale_labels: Vec::new(),
+            apps: crate::apps::Apps::default(),
+            rescan: crate::rescan::Rescan::default(),
             fetch_landed: Vec::new(),
             fetch_relabeled: 0,
             art_pending: 0,
@@ -2787,6 +2803,7 @@ impl App {
             | QuickRow::Network
             | QuickRow::Wifi
             | QuickRow::Networks
+            | QuickRow::Apps
             | QuickRow::CheckUpdates
             | QuickRow::Server
             | QuickRow::About
@@ -3301,6 +3318,12 @@ impl App {
         }
         if self.wifi_probe.is_some() {
             hidden.extend([QuickRow::Network, QuickRow::Wifi]);
+        }
+        if self.on_android {
+            hidden.extend(ANDROID_HIDDEN);
+        }
+        if !self.on_android || !self.apps.available() {
+            hidden.push(QuickRow::Apps);
         }
         if self.state.wifi_off {
             hidden.push(QuickRow::Networks);
@@ -4743,7 +4766,10 @@ impl App {
                     row: QuickRow::About,
                 }
             }
-            Phase::About if action == Action::Restart || action == Action::GbaDown(Btn::X) => {
+            Phase::About
+                if !self.on_android
+                    && (action == Action::Restart || action == Action::GbaDown(Btn::X)) =>
+            {
                 self.begin_restart()
             }
             Phase::QuickMenu { row } => self.quick_menu_input(row, action),
@@ -4751,6 +4777,7 @@ impl App {
             Phase::NetworkScan { .. } => self.network_scan_input(action),
             Phase::NetworkPage { .. } => self.network_page_input(action),
             Phase::RommPair => self.pair_input(action),
+            Phase::Apps { at } => self.apps_input(at, action),
             _ => {}
         }
     }
@@ -5001,6 +5028,7 @@ impl App {
             QuickRow::Server => self.open_server(),
             QuickRow::WifiPower => self.set_wifi_off(!self.state.wifi_off),
             QuickRow::Networks => self.open_networks(),
+            QuickRow::Apps => self.open_apps(),
             QuickRow::RommProtocol | QuickRow::RommSelfSigned => self.change_setting(row, true),
             QuickRow::RommServer => {
                 let text = self.romm.server.clone();
@@ -5277,6 +5305,7 @@ impl App {
             | QuickRow::Wifi
             | QuickRow::WifiPower
             | QuickRow::Networks
+            | QuickRow::Apps
             | QuickRow::CheckUpdates
             | QuickRow::Romm
             | QuickRow::RommProtocol
@@ -5366,6 +5395,9 @@ impl App {
         }
         let unmuted = kind == HudKind::Volume && std::mem::take(self.muted_mut());
         let moved = self.set_level(kind, value);
+        if kind == HudKind::Volume {
+            self.volume_to_system();
+        }
         let (shown, now) = (self.hud_value(kind, value), self.now());
         self.hud.show(kind, shown, self.muted(), now);
         if unmuted && !moved {
@@ -5434,6 +5466,7 @@ impl App {
         self.vol_before.clear();
         let muted = !self.muted();
         *self.muted_mut() = muted;
+        self.volume_to_system();
         self.hud
             .show(HudKind::Volume, self.output_volume(), muted, now);
         self.persist_soon();
@@ -5524,6 +5557,26 @@ impl App {
             0
         } else {
             self.level()
+        }
+    }
+
+    pub fn applied_volume(&self) -> u8 {
+        match self.on_android {
+            true => 100,
+            false => self.output_volume(),
+        }
+    }
+
+    pub fn adopt_system_volume(&mut self, percent: u8) {
+        *self.level_mut() = percent.min(VOLUME_MAX);
+        *self.muted_mut() = false;
+        self.persist_soon();
+    }
+
+    fn volume_to_system(&mut self) {
+        let volume = self.output_volume();
+        if let (true, Some(power)) = (self.on_android, &mut self.power) {
+            power.set_volume(volume);
         }
     }
 
@@ -5830,6 +5883,8 @@ impl App {
 
     fn timers(&mut self) {
         self.step_server();
+        self.apps.poll();
+        self.rescan_tick();
         self.take_art_events();
         self.take_romm_events();
         self.romm_tick(self.now());
@@ -6711,7 +6766,10 @@ impl App {
                 self.draw_menu_footer(out);
                 return;
             }
-            Phase::Networks { .. } | Phase::NetworkScan { .. } | Phase::NetworkPage { .. } => {
+            Phase::Networks { .. }
+            | Phase::NetworkScan { .. }
+            | Phase::NetworkPage { .. }
+            | Phase::Apps { .. } => {
                 self.draw_networks(out);
                 return self.hud.draw(self.canvas(), self.now(), out);
             }
@@ -6990,7 +7048,9 @@ impl App {
             false => faces.legend,
         };
         self.draw_side_legend(back, false, self.legend_y(), out);
-        self.draw_side_legend(restart, true, self.legend_y(), out);
+        if !self.on_android {
+            self.draw_side_legend(restart, true, self.legend_y(), out);
+        }
     }
 
     fn draw_menu_legends(&self, row: QuickRow, y: f32, out: &mut Vec<Draw>) {
@@ -9023,7 +9083,7 @@ impl App {
     }
 
     pub fn on_doze_timeout(&mut self) {
-        if !matches!(self.phase, Phase::Doze { .. }) {
+        if self.on_android || !matches!(self.phase, Phase::Doze { .. }) {
             return;
         }
         self.begin_power_off();
@@ -9340,6 +9400,9 @@ impl App {
     }
 
     pub fn wifi_up(&self) -> bool {
+        if let Some(online) = self.power.as_ref().and_then(Power::online) {
+            return online;
+        }
         let snap = self.wifi();
         snap.status.state == crate::wifi::State::Completed && snap.status.ip.is_some()
     }
@@ -9398,6 +9461,26 @@ impl App {
     pub fn connect_wifi(&mut self) {
         if self.wifi_wanted() {
             self.hold_wifi();
+        }
+    }
+
+    pub fn set_on_android(&mut self, on: bool) {
+        self.on_android = on;
+    }
+
+    pub fn on_android(&self) -> bool {
+        self.on_android
+    }
+
+    pub fn use_system_clock(&mut self, zone: Option<slot_store::Zone>) {
+        if let Some(zone) = zone {
+            self.state.zone = zone;
+        }
+        tell_libc_the_zone(self.state.zone);
+        self.state.clock_set = true;
+        self.persist();
+        if matches!(self.phase, Phase::SetClock { .. }) {
+            self.start();
         }
     }
 
@@ -11430,7 +11513,7 @@ impl App {
     }
 
     pub fn restart_chord(&self) -> bool {
-        matches!(self.phase, Phase::About) && self.update.is_none()
+        !self.on_android && matches!(self.phase, Phase::About) && self.update.is_none()
     }
 
     pub fn update_offered(&self) -> bool {
@@ -11676,6 +11759,67 @@ impl App {
     fn open_fetch_missing_art(&mut self) {
         if !self.link_active() {
             self.open_fetch_art();
+        }
+    }
+
+    pub fn set_launcher(&mut self, launcher: std::sync::Arc<dyn crate::apps::Launcher>) {
+        self.apps.set_launcher(launcher);
+    }
+
+    pub fn app_targets(&self) -> Vec<crate::apps::Target> {
+        self.apps.targets()
+    }
+
+    fn open_apps(&mut self) {
+        self.apps.ask();
+        self.phase = Phase::Apps { at: 0 };
+    }
+
+    fn apps_input(&mut self, at: usize, action: Action) {
+        let targets = self.apps.targets();
+        let n = targets.len();
+        let at = at.min(n - 1);
+        self.phase = match action {
+            Action::GbaDown(Btn::Up) => Phase::Apps {
+                at: (at + n - 1) % n,
+            },
+            Action::GbaDown(Btn::Down) => Phase::Apps { at: (at + 1) % n },
+            Action::GbaDown(Btn::A) => {
+                self.apps.launch(&targets[at]);
+                return;
+            }
+            Action::GbaDown(Btn::B) | Action::QuickMenu => Phase::QuickMenu {
+                row: QuickRow::Apps,
+            },
+            _ => return,
+        };
+    }
+
+    pub fn rescan_library(&mut self) {
+        self.rescan.want();
+    }
+
+    fn rescan_quiet(&self) -> bool {
+        self.romm_quiet() && self.server.is_none() && !matches!(self.phase, Phase::Unwrap { .. })
+    }
+
+    fn rescan_tick(&mut self) {
+        if !self.rescan_quiet() {
+            return;
+        }
+        if let Some(root) = &self.root {
+            self.rescan.start(root);
+        }
+        let Some(carts) = self.rescan.take() else {
+            return;
+        };
+        let key = |c: &Cart| (c.platform as u8, c.rom.clone(), c.label.clone(), c.shell);
+        let mut was: Vec<_> = self.carts().map(key).collect();
+        let mut now: Vec<_> = carts.iter().map(key).collect();
+        was.sort_by(|a, b| (a.0, &a.1).cmp(&(b.0, &b.1)));
+        now.sort_by(|a, b| (a.0, &a.1).cmp(&(b.0, &b.1)));
+        if was != now {
+            self.adopt_rescan(carts);
         }
     }
 
@@ -12335,6 +12479,24 @@ impl App {
                     message: None,
                 })
             }
+            Phase::Apps { at } => {
+                let lines: Vec<crate::networks::Line> = self
+                    .apps
+                    .targets()
+                    .iter()
+                    .map(|t| crate::networks::Line {
+                        label: t.label().to_string(),
+                        value: None,
+                        lock: false,
+                        bars: None,
+                    })
+                    .collect();
+                Some(NetScreen {
+                    selected: (*at).min(lines.len() - 1),
+                    lines,
+                    message: None,
+                })
+            }
             _ => None,
         }
     }
@@ -12367,6 +12529,7 @@ impl App {
                     PageRow::Forget => Some("Forget"),
                 }
             }
+            Phase::Apps { .. } => Some("Open"),
             _ => None,
         }
     }
@@ -13338,7 +13501,7 @@ impl App {
     }
 
     fn doze_expired(&self) -> bool {
-        if self.link_active() {
+        if self.on_android || self.link_active() {
             return false;
         }
         let (Phase::Doze { .. }, Some(power)) = (&self.phase, &self.power) else {

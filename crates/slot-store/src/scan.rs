@@ -72,7 +72,7 @@ fn scan_of(root: &Path, platforms: &[Platform]) -> Result<Vec<Cart>, StoreError>
     );
     let mut carts = Vec::new();
     for platform in platforms.iter().copied() {
-        let dir = root.join("Games").join(platform.dir_name());
+        let dir = games_dir(root, platform);
         let entries = match std::fs::read_dir(&dir) {
             Ok(d) => d,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue,
@@ -114,6 +114,30 @@ fn scan_of(root: &Path, platforms: &[Platform]) -> Result<Vec<Cart>, StoreError>
     });
     tell_twins_apart(&mut carts);
     Ok(carts)
+}
+
+pub fn games_dir(root: &Path, platform: Platform) -> PathBuf {
+    match cfg!(target_os = "android") {
+        true => folded(root, &["Games", platform.dir_name()]),
+        false => root.join("Games").join(platform.dir_name()),
+    }
+}
+
+pub fn folded(root: &Path, parts: &[&str]) -> PathBuf {
+    parts.iter().fold(root.to_path_buf(), |dir, part| {
+        let exact = dir.join(part);
+        if exact.is_dir() {
+            return exact;
+        }
+        std::fs::read_dir(&dir)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .filter(|e| e.file_type().is_ok_and(|t| t.is_dir()))
+            .map(|e| e.file_name())
+            .find(|n| n.to_str().is_some_and(|n| n.eq_ignore_ascii_case(part)))
+            .map_or(exact, |name| dir.join(name))
+    })
 }
 
 fn tell_twins_apart(carts: &mut [Cart]) {

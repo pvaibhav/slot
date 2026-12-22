@@ -15,7 +15,8 @@ pub fn canvas_scale(panel: (u32, u32)) -> u32 {
         .unwrap_or(1)
 }
 
-const LAYOUTS: [((u32, u32), (u32, u32)); 1] = [((1024, 768), (800, 600))];
+const LAYOUTS: [((u32, u32), (u32, u32)); 2] =
+    [((1024, 768), (800, 600)), ((960, 640), (720, 480))];
 
 pub fn panel_pixels(panel: (u32, u32)) -> (u32, u32) {
     let k = canvas_scale(panel);

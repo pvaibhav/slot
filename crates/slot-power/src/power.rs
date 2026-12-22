@@ -63,6 +63,14 @@ impl Power {
         self.platform.set_rumble(strength);
     }
 
+    pub fn set_volume(&mut self, percent: u8) {
+        self.platform.set_volume(percent);
+    }
+
+    pub fn online(&self) -> Option<bool> {
+        self.platform.online()
+    }
+
     pub fn relink_adb(&mut self) -> bool {
         self.platform.relink_adb()
     }

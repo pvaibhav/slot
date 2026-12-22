@@ -462,6 +462,7 @@ fn the_choices_arrive_without_a_wifi_conf_once_the_scene_opens() {
     std::fs::remove_file(d.path().join("Config/wifi.conf")).unwrap();
     drop(f);
     let mut f = Frontend::boot(Box::new(SimPlatform::at(d.path().to_path_buf())));
+    f.app_mut().set_on_android(true);
     f.app_mut().open_fetch_art();
     compose_until(&mut f, &mut c, |f| f.app().fetch_examples_ready());
 }

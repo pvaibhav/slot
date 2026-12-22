@@ -1,0 +1,21 @@
+[package]
+name = "slot-android"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[lib]
+name = "slot_android"
+crate-type = ["cdylib", "rlib"]
+
+[target.'cfg(target_os = "android")'.dependencies]
+slot = { path = "../slot", default-features = false, features = ["android"] }
+slot-gfx = { path = "../slot-gfx", default-features = false }
+slot-power = { path = "../slot-power" }
+slot-input = { path = "../slot-input" }
+slot-store = { path = "../slot-store" }
+android-activity = { version = "0.6", features = ["native-activity"] }
+jni = "0.21"
+libc = { workspace = true }

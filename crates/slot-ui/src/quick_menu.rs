@@ -102,10 +102,11 @@ pub enum QuickRow {
     RommPairedServer,
     RommDisconnect,
     Overlay,
+    Apps,
 }
 
 impl QuickRow {
-    pub const ALL: [QuickRow; 91 + cfg!(feature = "nds") as usize] = [
+    pub const ALL: [QuickRow; 92 + cfg!(feature = "nds") as usize] = [
         QuickRow::Screen,
         QuickRow::DateTime,
         QuickRow::About,
@@ -199,13 +200,15 @@ impl QuickRow {
         QuickRow::RommPairedServer,
         QuickRow::RommDisconnect,
         QuickRow::Overlay,
+        QuickRow::Apps,
     ];
 
-    pub const MAIN: [QuickRow; 5] = [
+    pub const MAIN: [QuickRow; 6] = [
         QuickRow::General,
         QuickRow::Controls,
         QuickRow::Screen,
         QuickRow::Network,
+        QuickRow::Apps,
         QuickRow::About,
     ];
 
@@ -570,6 +573,7 @@ impl QuickRow {
             QuickRow::ScreenGbc => "Game Boy Color",
             QuickRow::ScreenGb => "Game Boy",
             QuickRow::Overlay => "Overlay",
+            QuickRow::Apps => "Apps",
         }
     }
 
@@ -606,6 +610,7 @@ impl QuickRow {
                 | QuickRow::Network
                 | QuickRow::Wifi
                 | QuickRow::Networks
+                | QuickRow::Apps
                 | QuickRow::CheckUpdates
                 | QuickRow::Server
                 | QuickRow::Romm

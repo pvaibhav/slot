@@ -211,3 +211,42 @@ fn twins_on_different_platforms_keep_no_tags() {
     let carts = scan(d.path()).unwrap();
     assert!(carts.iter().all(|c| c.tags.is_empty()));
 }
+
+#[test]
+fn folded_finds_a_folder_in_any_case() {
+    let d = tempfile::tempdir().unwrap();
+    std::fs::create_dir_all(d.path().join("games/gba")).unwrap();
+    std::fs::write(d.path().join("games/gba/Emerald.gba"), b"").unwrap();
+    let dir = slot_store::folded(d.path(), &["Games", "GBA"]);
+    assert!(dir.join("Emerald.gba").is_file(), "{}", dir.display());
+}
+
+#[test]
+fn folded_keeps_the_written_name_when_nothing_matches() {
+    let d = tempfile::tempdir().unwrap();
+    std::fs::create_dir_all(d.path().join("Games")).unwrap();
+    assert_eq!(
+        slot_store::folded(d.path(), &["Games", "GBC"]),
+        d.path().join("Games/GBC")
+    );
+}
+
+#[test]
+fn folded_ignores_a_file_of_the_same_name() {
+    let d = tempfile::tempdir().unwrap();
+    std::fs::create_dir_all(d.path().join("Games")).unwrap();
+    std::fs::write(d.path().join("Games/gb"), b"").unwrap();
+    assert_eq!(
+        slot_store::folded(d.path(), &["Games", "GB"]),
+        d.path().join("Games/GB")
+    );
+}
+
+#[test]
+fn the_handhelds_read_only_the_written_case() {
+    let d = tempfile::tempdir().unwrap();
+    assert_eq!(
+        slot_store::games_dir(d.path(), slot_store::Platform::Gba),
+        d.path().join("Games/GBA")
+    );
+}

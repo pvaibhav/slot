@@ -6,6 +6,7 @@ macro_rules! eprintln {
 }
 
 pub mod app;
+pub mod apps;
 pub mod art;
 pub mod audio;
 pub mod baseos;
@@ -18,9 +19,9 @@ pub mod card_log;
 pub mod cart_faces;
 pub mod core;
 pub mod core_picker;
-#[cfg(unix)]
+#[cfg(all(unix, not(target_os = "android")))]
 pub mod crash;
-#[cfg(not(unix))]
+#[cfg(any(not(unix), target_os = "android"))]
 pub mod crash {
     pub fn install() {}
 
@@ -35,6 +36,7 @@ pub mod emu;
 pub mod face_builder;
 pub mod fetch_art;
 pub mod fetch_faces;
+pub mod file_access;
 pub mod frames;
 pub mod frontend;
 pub mod input;
@@ -56,6 +58,7 @@ pub mod persist;
 pub mod prefetch;
 pub mod print_scene;
 pub mod resample;
+pub mod rescan;
 pub mod rewind;
 pub mod romm;
 pub mod root;
@@ -74,4 +77,5 @@ pub mod unwrap_scene;
 pub mod update;
 pub mod video_mode;
 pub mod wallpaper;
+pub mod web_install;
 pub mod wifi;
