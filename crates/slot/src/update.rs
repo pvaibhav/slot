@@ -76,17 +76,31 @@ impl Device {
     }
 }
 
+pub fn channel_of(target: &str) -> &'static str {
+    match target {
+        "rgsp" | "rg34xx" | "rg34xxsp" => "current",
+        _ => "stable",
+    }
+}
+
 pub fn parse_release(json: &str, device: Device) -> Result<Release, UpdateFail> {
+    parse_channel(json, device, "stable")
+}
+
+pub fn parse_channel(json: &str, device: Device, name: &str) -> Result<Release, UpdateFail> {
     let v: serde_json::Value = serde_json::from_str(json).map_err(|_| UpdateFail::Bad)?;
-    let stable = &v["stable"];
-    let version = stable["version"]
+    let channel = match &v[name] {
+        serde_json::Value::Null => &v["stable"],
+        channel => channel,
+    };
+    let version = channel["version"]
         .as_str()
         .ok_or(UpdateFail::Bad)?
         .to_string();
-    let tag = stable["tag"].as_str().ok_or(UpdateFail::Bad)?;
+    let tag = channel["tag"].as_str().ok_or(UpdateFail::Bad)?;
     let asset = match device {
-        Device::H700 => stable,
-        Device::RgDsPlus => &stable["rgdsplus"],
+        Device::H700 => channel,
+        Device::RgDsPlus => &channel["rgdsplus"],
     };
     let zip = asset["zip"].as_str().ok_or(UpdateFail::Bad)?;
     if zip != format!("slot-v{version}-{}.zip", device.zip_suffix()) {
@@ -363,8 +377,9 @@ pub fn check_with(
         Ok(body) => body,
         Err(e) => return UpdateEvent::Failed(e),
     };
-    let device = Device::of_target(running.baseos.map_or("", |(target, _)| target));
-    let slot = match parse_release(&body, device) {
+    let target = running.baseos.map_or("", |(target, _)| target);
+    let device = Device::of_target(target);
+    let slot = match parse_channel(&body, device, channel_of(target)) {
         Ok(r) => Release {
             running: running.slot.to_string(),
             ..r
