@@ -321,6 +321,7 @@
 (function(){
   "use strict";
 
+  var here = document.currentScript && document.currentScript.src;
   var cart = document.querySelector(".doc-cart");
   if (!cart) return;
 
@@ -334,7 +335,33 @@
   var TRAVEL_MS = 450, INSERT_HOLD_MS = 280, EJECT_HOLD_MS = 350, POWER_ON_MS = 220, POWER_OFF_MS = 160, FOOTER_SLIDE_MS = POWER_ON_MS;
   var LINE_PX = 2, DOT_T = 0.12, OVERSHOOT = 0.6, SCROLL_MS = 300;
 
+  var INSERT_LEAD = 0.097;
+
   var stage = null, free = null, barTop = 0, busy = false, rects = [];
+  var audio = null, sounds = {};
+
+  function loadSounds(){
+    var Ctx = window.AudioContext || window.webkitAudioContext;
+    if (audio || !Ctx || !here) return;
+    audio = new Ctx();
+    ["insert", "eject"].forEach(function(name){
+      fetch(new URL(name + ".wav", here))
+        .then(function(r){ return r.arrayBuffer(); })
+        .then(function(data){ return new Promise(function(ok, fail){ audio.decodeAudioData(data, ok, fail); }); })
+        .then(function(buf){ sounds[name] = buf; })
+        .catch(function(){});
+    });
+  }
+
+  function sound(name, delay){
+    var buf = sounds[name];
+    if (!audio || !buf) return;
+    if (audio.state === "suspended") audio.resume();
+    var src = audio.createBufferSource();
+    src.buffer = buf;
+    src.connect(audio.destination);
+    src.start(audio.currentTime + Math.max(0, delay));
+  }
 
   function ease(u){ return u * u * u * (u * (u * 6 - 15) + 10); }
 
@@ -446,6 +473,7 @@
   function eject(){
     if (busy || stage) return;
     busy = true;
+    loadSounds();
     scrollBarDown().then(function(){
       barTop = cart.parentNode.getBoundingClientRect().top;
       build();
@@ -460,6 +488,7 @@
         return hold(since, EJECT_HOLD_MS);
       });
     }).then(function(){
+      sound("eject", 0);
       return run(TRAVEL_MS, function(p){ place(1 - p); });
     }).then(function(){
       free.classList.add("is-parked");
@@ -475,6 +504,7 @@
     screens.forEach(function(el){ el.style.opacity = "0"; });
     root.classList.remove("docs-off");
     window.scrollTo({ top:0, behavior:"instant" });
+    sound("insert", reduced ? 0 : TRAVEL_MS / 1000 - INSERT_LEAD);
     run(TRAVEL_MS, function(p){ place(p); }).then(function(){
       return hold(performance.now(), INSERT_HOLD_MS);
     }).then(function(){
