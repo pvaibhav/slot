@@ -29,21 +29,17 @@ Has support for GBA, GBC, and GB titles only.
 
 # Supported Devices
 
-| Device                | Since Version |
-|-----------------------|---------------|
-| Anbernic RG SP        | Always        |
-| Anbernic RG 34XX      | 1.4.0         |
-| Anbernic RG 34XXSP    | 1.4.0         |
+| Device                |
+|-----------------------|
+| Anbernic RG SP        |
+| Anbernic RG 34XX      |
+| Anbernic RG 34XXSP    |
 
-## Devices I never wanted to support that slot works on
+## But I have a non-3:2 device!
 
-| Device                | Since Version |
-|-----------------------|---------------|
-| Anbernic RG 35XXSP    | 1.5.0         |
-| Anbernic RG 35XX Plus | 1.5.0         |
-| Anbernic RG 35XX-H    | 1.7.0         |
-| Anbernic RG 35XX Pro  | 1.15.0        |
-| Anbernic RG 28XX      | 1.6.0         |
+Use version `v1.16.0` or find a fork.
+
+I'm returning back to slot's roots and will only be supporting 3:2 devices going forward.
 
 ---
 
