@@ -274,7 +274,7 @@ fn every_failure_has_its_own_words() {
         (
             UpdateFail::NoWifi,
             "Could not join Wi-Fi",
-            "Check Wi-Fi in the System menu.",
+            "Check Wi-Fi under General.",
         ),
         (
             UpdateFail::Offline,
@@ -343,7 +343,7 @@ fn a_check_that_cannot_reach_the_server_says_to_try_again_later() {
         text(&a),
         Some((
             "Could not join Wi-Fi".into(),
-            "Check Wi-Fi in the System menu.".into()
+            "Check Wi-Fi under General.".into()
         ))
     );
 }

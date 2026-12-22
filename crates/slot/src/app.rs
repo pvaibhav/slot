@@ -12703,9 +12703,7 @@ impl App {
             | UpdateState::Closing(_) => return None,
             UpdateState::Failed(f) => {
                 let (title, detail) = match f {
-                    UpdateFail::NoWifi => {
-                        ("Could not join Wi-Fi", "Check Wi-Fi in the System menu.")
-                    }
+                    UpdateFail::NoWifi => ("Could not join Wi-Fi", "Check Wi-Fi under General."),
                     UpdateFail::Offline => (
                         "Could not connect",
                         "Check the network has internet access.",
