@@ -338,30 +338,89 @@ pub const DS_CART_W: u32 = 200;
 #[cfg(feature = "nds")]
 pub const DS_CART_H: u32 = 212;
 #[cfg(feature = "nds")]
-const DS_CORNER: f32 = 12.0;
+const DS_CORNER: f32 = 5.0;
 #[cfg(feature = "nds")]
-const DS_RIDGE_TOP: u32 = 5;
+const DS_FOOT: f32 = 24.0;
 #[cfg(feature = "nds")]
-const DS_RIDGE_BOTTOM: u32 = 19;
+const DS_LABEL_CORNER: f32 = 6.0;
+#[cfg(feature = "nds")]
+const DS_LABEL_CHAMFER: f32 = 14.0;
+#[cfg(feature = "nds")]
+const DS_WELL: (u32, u32, u32, u32) = (14, 6, 172, 185);
+#[cfg(feature = "nds")]
+const DS_WELL_CORNER: f32 = 7.0;
+#[cfg(feature = "nds")]
+const DS_WELL_CHAMFER: f32 = 19.0;
+#[cfg(feature = "nds")]
+const DS_WELL_WALL: i64 = 2;
+#[cfg(feature = "nds")]
+const DS_ARROW_TOP: f32 = 194.0;
+#[cfg(feature = "nds")]
+const DS_ARROW_W: f32 = 21.0;
+#[cfg(feature = "nds")]
+const DS_ARROW_H: f32 = 9.0;
+
+#[cfg(feature = "nds")]
+fn card_cover(px: f32, py: f32, w: f32, h: f32, corner: f32, foot: Foot) -> f32 {
+    let rounded = |r: f32, cx: f32, cy: f32| {
+        let d = ((px - cx).powi(2) + (py - cy).powi(2)).sqrt();
+        (r + 0.5 - d).clamp(0.0, 1.0)
+    };
+    let mut cover: f32 = 1.0;
+    if px < corner && py < corner {
+        cover = cover.min(rounded(corner, corner, corner));
+    }
+    if px > w - corner && py < corner {
+        cover = cover.min(rounded(corner, w - corner, corner));
+    }
+    if px > w - corner && py > h - corner {
+        cover = cover.min(rounded(corner, w - corner, h - corner));
+    }
+    match foot {
+        Foot::Round(r) if px < r && py > h - r => cover.min(rounded(r, r, h - r)),
+        Foot::Round(_) => cover,
+        Foot::Cut(c) => {
+            let cut = (px + (h - py) - c) / std::f32::consts::SQRT_2 + 0.5;
+            cover.min(cut.clamp(0.0, 1.0))
+        }
+    }
+}
+
+#[cfg(feature = "nds")]
+#[derive(Clone, Copy)]
+enum Foot {
+    Round(f32),
+    Cut(f32),
+}
+
+#[cfg(feature = "nds")]
+fn coverage(w: u32, h: u32, corner: f32, foot: Foot) -> Vec<u8> {
+    let mut out = Vec::with_capacity((w * h) as usize);
+    for y in 0..h {
+        for x in 0..w {
+            let c = card_cover(
+                x as f32 + 0.5,
+                y as f32 + 0.5,
+                w as f32,
+                h as f32,
+                corner,
+                foot,
+            );
+            out.push((c * 255.0).round() as u8);
+        }
+    }
+    out
+}
 
 #[cfg(feature = "nds")]
 pub fn ds_cart_mask() -> &'static [u8] {
     static MASK: OnceLock<Vec<u8>> = OnceLock::new();
-    MASK.get_or_init(|| {
-        let (w, h) = (DS_CART_W as f32, DS_CART_H as f32);
-        let mut out = Vec::with_capacity((DS_CART_W * DS_CART_H) as usize);
-        for y in 0..DS_CART_H {
-            for x in 0..DS_CART_W {
-                let (px, py) = (x as f32 + 0.5, y as f32 + 0.5);
-                let cx = px.clamp(DS_CORNER, w - DS_CORNER);
-                let cy = py.clamp(DS_CORNER, h - DS_CORNER);
-                let d = ((px - cx).powi(2) + (py - cy).powi(2)).sqrt();
-                let cover = (DS_CORNER + 0.5 - d).clamp(0.0, 1.0);
-                out.push((cover * 255.0).round() as u8);
-            }
-        }
-        out
-    })
+    MASK.get_or_init(|| coverage(DS_CART_W, DS_CART_H, DS_CORNER, Foot::Round(DS_FOOT)))
+}
+
+#[cfg(feature = "nds")]
+pub fn ds_label_mask(w: u32, h: u32) -> Vec<u8> {
+    coverage(w, h, DS_LABEL_CORNER, Foot::Cut(DS_LABEL_CHAMFER))
 }
 
 #[cfg(feature = "nds")]
@@ -369,13 +428,37 @@ pub fn ds_cart() -> &'static [u8] {
     static PAINT: OnceLock<Vec<u8>> = OnceLock::new();
     PAINT.get_or_init(|| {
         let mask = ds_cart_mask();
+        let (wx, wy, ww, wh) = DS_WELL;
+        let well = coverage(ww, wh, DS_WELL_CORNER, Foot::Cut(DS_WELL_CHAMFER));
+        let in_well = |x: i64, y: i64| {
+            let (lx, ly) = (x - i64::from(wx), y - i64::from(wy));
+            (0..i64::from(ww)).contains(&lx)
+                && (0..i64::from(wh)).contains(&ly)
+                && well[(ly * i64::from(ww) + lx) as usize] >= 128
+        };
+        let mid = DS_CART_W as f32 / 2.0;
         let mut out = Vec::with_capacity(mask.len() * 4);
         for (i, cover) in mask.iter().enumerate() {
-            let (x, y) = (i as u32 % DS_CART_W, i as u32 / DS_CART_W);
-            let ridge = (DS_RIDGE_TOP..DS_RIDGE_BOTTOM).contains(&y)
-                && (16..DS_CART_W - 16).contains(&x)
-                && (y - DS_RIDGE_TOP) % 4 < 2;
-            let grey = if ridge { 104 } else { 128 };
+            let (ix, iy) = (
+                i64::from(i as u32 % DS_CART_W),
+                i64::from(i as u32 / DS_CART_W),
+            );
+            let (x, y) = (ix as f32 + 0.5, iy as f32 + 0.5);
+            let down = (y - DS_ARROW_TOP) / DS_ARROW_H;
+            let arrow =
+                (0.0..1.0).contains(&down) && (x - mid).abs() < DS_ARROW_W / 2.0 * (1.0 - down);
+            let d = DS_WELL_WALL;
+            let grey = if arrow {
+                104
+            } else if !in_well(ix, iy) {
+                128
+            } else if !in_well(ix, iy - d) || !in_well(ix - d, iy) {
+                76
+            } else if !in_well(ix, iy + d) || !in_well(ix + d, iy) {
+                164
+            } else {
+                102
+            };
             out.extend_from_slice(&[grey, grey, grey, *cover]);
         }
         out

@@ -60,6 +60,7 @@ struct Spec {
     mask: &'static [u8],
     mould: Mould,
     paint: &'static [u8],
+    label_mask: Option<&'static [u8]>,
 }
 
 enum Shape {
@@ -70,15 +71,30 @@ enum Shape {
 }
 
 #[cfg(feature = "nds")]
-pub const DS_LABEL_X: u32 = 15;
+pub const DS_LABEL_X: u32 = 19;
 #[cfg(feature = "nds")]
-pub const DS_LABEL_Y: u32 = 23;
+pub const DS_LABEL_Y: u32 = 12;
 #[cfg(feature = "nds")]
-pub const DS_LABEL_W: u32 = 170;
+pub const DS_LABEL_W: u32 = 162;
 #[cfg(feature = "nds")]
-pub const DS_LABEL_H: u32 = 184;
+pub const DS_LABEL_H: u32 = 174;
 #[cfg(feature = "nds")]
 const DS_LABEL: (u32, u32, u32, u32) = (DS_LABEL_X, DS_LABEL_Y, DS_LABEL_W, DS_LABEL_H);
+
+#[cfg(feature = "nds")]
+fn ds_label_mask() -> &'static [u8] {
+    static MASK: std::sync::OnceLock<Vec<u8>> = std::sync::OnceLock::new();
+    MASK.get_or_init(|| bitmaps::ds_label_mask(DS_LABEL_W, DS_LABEL_H))
+}
+
+fn label_cover(s: &Spec, x: u32, y: u32) -> u32 {
+    let (lx, ly, lw, lh) = s.label;
+    if !(lx..lx + lw).contains(&x) || !(ly..ly + lh).contains(&y) {
+        return 0;
+    }
+    s.label_mask
+        .map_or(255, |m| u32::from(m[((y - ly) * lw + x - lx) as usize]))
+}
 
 pub fn folder_gb_shell(cart: &Cart) -> Option<GbShell> {
     match cart.platform {
@@ -171,6 +187,7 @@ fn spec(shape: Shape) -> Spec {
             mask: cart_mask(),
             mould: Mould::Gba,
             paint: bitmaps::gba_cart(),
+            label_mask: None,
         },
         Shape::Gb(shell) => Spec {
             w: GB_CART_W,
@@ -188,6 +205,7 @@ fn spec(shape: Shape) -> Spec {
                 GbShell::Notched => bitmaps::gb_cart(),
                 GbShell::Rounded => bitmaps::gbc_cart(),
             },
+            label_mask: None,
         },
         #[cfg(feature = "nds")]
         Shape::Ds => Spec {
@@ -197,6 +215,7 @@ fn spec(shape: Shape) -> Spec {
             mask: bitmaps::ds_cart_mask(),
             mould: Mould::Ds,
             paint: bitmaps::ds_cart(),
+            label_mask: Some(ds_label_mask()),
         },
     }
 }
@@ -527,7 +546,7 @@ fn dress(s: &Spec, rgba: &mut [u8]) {
     for y in y0..y0 + lh {
         for x in x0..x0 + lw {
             let i = ((y * s.w + x) * 4) as usize;
-            if rgba[i + 3] == 0 {
+            if rgba[i + 3] == 0 || label_cover(s, x, y) < 128 {
                 continue;
             }
             rgba[i..i + 3].copy_from_slice(&LABEL_WELL);
@@ -538,7 +557,7 @@ fn dress(s: &Spec, rgba: &mut [u8]) {
         Mould::Notched => "GAME BOY",
         Mould::Rounded => "GAME BOY COLOR",
         #[cfg(feature = "nds")]
-        Mould::Ds => "NINTENDO DS",
+        Mould::Ds => return,
     };
     stamp_console(rgba, s.w, s.h, title, y0);
 }
@@ -633,10 +652,9 @@ fn shell_face_of(s: &Spec, shell: &Shell, bare: bool) -> CartFace {
     // The neutral asset is blended with the game's colour everywhere but the label box, which
     // stays the grey of the asset. A clear shell is its own asset with real transparency: what the
     // compositor drew underneath (the board) shows through and stays put while the shell moves.
-    let (lx, ly, lw, lh) = s.label;
     for y in 0..s.h {
         for x in 0..s.w {
-            let on_label = !bare && (lx..lx + lw).contains(&x) && (ly..ly + lh).contains(&y);
+            let on_label = !bare && label_cover(s, x, y) >= 128;
             let i = ((y * s.w + x) * 4) as usize;
             if !on_label {
                 for c in 0..3 {
@@ -792,7 +810,10 @@ fn paste_label(s: &Spec, face: &mut CartFace, label: &[u8]) {
     for y in 0..lh {
         for x in 0..lw {
             let src = ((y * lw + x) * 4) as usize;
-            let a = label[src + 3] as u32;
+            let cover = s
+                .label_mask
+                .map_or(255, |m| u32::from(m[(y * lw + x) as usize]));
+            let a = (label[src + 3] as u32 * cover + 127) / 255;
             if a == 0 {
                 continue;
             }
