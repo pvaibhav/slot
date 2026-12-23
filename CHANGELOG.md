@@ -1,19 +1,8 @@
 # Changelog
 
-## [1.17.0](https://github.com/slot-cfw/slot/releases/tag/v1.17.0)
+## [1.16.1](https://github.com/slot-cfw/slot/releases/tag/v1.16.1)
 
-- slot is back to its roots: fewer settings, and the ones that stayed are mostly button shortcuts.
-- slot now runs only on 3:2 screens: the RG SP, RG 34XX and RG 34XXSP. Other devices show a message and stay on v1.16.1, their last version.
-- Brightness, Blue Light, Color Correction and the Game Boy palette are shortcuts only: Select+Up/Down, Select+Left/Right, Select+Y and Select+L2/R2. Rebind them in Settings → Controls → Shortcuts. The Screen settings are gone.
-- Overlays are one file per system: `Overlays/GBA.png`, `Overlays/GB.png` and `Overlays/GBC.png`, shown over every game of that system. A Game Boy overlay replaces slot's own frame. Files in `Bezels/` and in the `Overlays/GBA`, `Overlays/GB` and `Overlays/GBC` folders are no longer used. Gamebit's Overlays tab saves the file for you.
-- Game Boy and Game Boy Color stretch now fills the screen. L1/R1 still switch a game between actual size and stretch.
-- Shaders, Scale, Frame Blending, Saturation and Contrast are fixed. GBA uses the LCD shader and Game Boy uses Simpletex.
-- The Game settings page is gone. Fast forward runs at 6×, rewind and rumble are on, and games resume on insert and on power on.
-- Settings has four pages: General, Controls, Tools and About. Wi-Fi and Date & Time moved to General, and Check for Updates moved to Tools.
-- Controls has In-Game buttons and Shortcuts. Shelf and Collections keys are fixed.
-- Kid Mode, Game Titles, Battery Display and the Lid Off timer are gone. The battery shows its icon and percentage, and a closed lid powers off after 3 minutes.
-- Link invites and Nickname are gone. Link play is Host and Join over Wi-Fi again.
-- The in-game menu has no settings. When there is nothing in it, a tap of Menu shows the clock and battery for a moment instead.
+- The RG SP, RG 34XX and RG 34XXSP now get updates from slot's new release line, starting with 1.17.0. This marks the end of support for non-3:2 devices.
 
 ## [1.16.0](https://github.com/slot-cfw/slot/releases/tag/v1.16.0)
 
