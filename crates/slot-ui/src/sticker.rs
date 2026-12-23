@@ -86,7 +86,7 @@ fn split_check(serial: &str) -> (&str, &str) {
 }
 
 fn version_lines(f: &StickerFields) -> Vec<String> {
-    let mut out = vec![format!("VERSION {}", f.version)];
+    let mut out = vec![format!("SLOTTY {}", f.version)];
     match (f.baseos, f.refresh_hz) {
         (Some(v), Some(hz)) => out.push(format!("BASEOS {v} / {hz} HZ")),
         (Some(v), None) => out.push(format!("BASEOS {v}")),
@@ -417,7 +417,7 @@ pub fn ds_head_rows(f: &StickerFields) -> [String; 3] {
         Some(p) => format!("BATTERY: LI-ION ({p}%)"),
         None => "BATTERY: LI-ION".to_string(),
     };
-    let mut version = format!("VERSION {}", f.version);
+    let mut version = format!("SLOTTY {}", f.version);
     if let Some(os) = f.baseos {
         version.push_str(&format!("{DS_GAP}DSOS {os}"));
     }

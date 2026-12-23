@@ -1,7 +1,7 @@
 use std::io::{Cursor, Read, Write};
 
 use slot::update::{
-    check_with, clean_baseos, clock_is_wrong, install_baseos_with, install_with, newer,
+    channel_of, check_with, clean_baseos, clock_is_wrong, install_baseos_with, install_with, newer,
     parse_baseos, parse_release, read_counted, stage, verify, wifi_conf, will_apply, Device, Kind,
     Release, Running, Stoppable, Ticket, UpdateEvent, UpdateFail,
 };
@@ -819,5 +819,88 @@ fn a_check_on_the_ds_plus_offers_the_ds_plus_zip() {
         offers[0].url.ends_with("slot-v1.11.0-rgdsplus.zip"),
         "{}",
         offers[0].url
+    );
+}
+
+fn entry(tag: &str) -> String {
+    let version = tag.trim_start_matches('v');
+    format!(
+        r#"{{"version": "{version}", "tag": "{tag}", "zip": "slot-{tag}-h700.zip", "size": 1, "sha256": "{DIGEST}"}}"#
+    )
+}
+
+fn offered_on(target: &str, json: &str) -> Option<String> {
+    let mut fetch = |_: &str| Ok(json.to_string().into_bytes());
+    match check_with(
+        u64::MAX / 2,
+        &mut fetch,
+        Running {
+            slot: "1.16.1-pvaibhav.1",
+            baseos: Some((target, "1.6.1")),
+        },
+    ) {
+        UpdateEvent::Available(offers) => offers
+            .into_iter()
+            .find(|r| r.kind == Kind::Slot)
+            .map(|r| r.version),
+        _ => None,
+    }
+}
+
+#[test]
+fn only_the_3_by_2_devices_follow_the_current_channel() {
+    for target in ["rgsp", "rg34xx", "rg34xxsp"] {
+        assert_eq!(channel_of(target), "current", "{target}");
+    }
+    for target in [
+        "rg28xx",
+        "rg35xxh",
+        "rg35xxplus",
+        "rg35xxpro",
+        "rg35xxsp",
+        "rg40xxh",
+        "rg40xxv",
+        "rgcubexx",
+        "rgdsplus",
+        "",
+    ] {
+        assert_eq!(channel_of(target), "stable", "{target}");
+    }
+}
+
+#[test]
+fn a_3_by_2_device_is_offered_the_current_release() {
+    let json = format!(
+        r#"{{"stable": {}, "current": {}}}"#,
+        entry("v1.16.1-pvaibhav.1"),
+        entry("v1.17.0-pvaibhav.1")
+    );
+    assert_eq!(
+        offered_on("rgsp", &json).as_deref(),
+        Some("1.17.0-pvaibhav.1")
+    );
+    assert_eq!(
+        offered_on("rg34xxsp", &json).as_deref(),
+        Some("1.17.0-pvaibhav.1")
+    );
+}
+
+#[test]
+fn other_devices_stay_on_the_stable_release() {
+    let json = format!(
+        r#"{{"stable": {}, "current": {}}}"#,
+        entry("v1.16.1-pvaibhav.1"),
+        entry("v1.17.0-pvaibhav.1")
+    );
+    assert_eq!(offered_on("rg35xxsp", &json), None);
+    assert_eq!(offered_on("rg28xx", &json), None);
+}
+
+#[test]
+fn a_3_by_2_device_reads_stable_when_there_is_no_current_channel() {
+    let json = format!(r#"{{"stable": {}}}"#, entry("v1.17.0-pvaibhav.1"));
+    assert_eq!(
+        offered_on("rgsp", &json).as_deref(),
+        Some("1.17.0-pvaibhav.1")
     );
 }

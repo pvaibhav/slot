@@ -136,7 +136,7 @@ tasks:
       - ln -s "{{.ROOT_DIR}}/vendor" "{{.WT}}/vendor"
       - cd "{{.WT}}" && CARGO_TARGET_DIR="{{.ROOT_DIR}}/target-check" task lint lint:device lint:nds test test:card
       - git worktree remove --force "{{.WT}}"
-      - 'git tag -a "{{.VERSION}}" -m "slot {{.VERSION}}" -m "Checked: {{.SHA}}" {{.SHA}}'
+      - 'git tag -a "{{.VERSION}}" -m "slotty {{.VERSION}}" -m "Checked: {{.SHA}}" {{.SHA}}'
 
   check:
     desc: Everything a CI run would do

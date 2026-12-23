@@ -22,8 +22,8 @@ fn version_table() {
 
 #[test]
 fn pairing_names_the_device_by_model() {
-    assert_eq!(device_name(Some("rg35xxsp")), "slot on rg35xxsp");
-    assert_eq!(device_name(None), "slot");
+    assert_eq!(device_name(Some("rg35xxsp")), "slotty on rg35xxsp");
+    assert_eq!(device_name(None), "slotty");
 }
 
 #[test]

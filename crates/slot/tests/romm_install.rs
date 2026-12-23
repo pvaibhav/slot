@@ -196,7 +196,7 @@ fn other_platform_fails_with_reason() {
         d.path(),
         &Fake::new("snes", "Mario.sfc", b"x".to_vec()),
     ));
-    assert_eq!(reason, "slot only plays GB, GBC and GBA");
+    assert_eq!(reason, "slotty only plays GB, GBC and GBA");
 }
 
 #[test]

@@ -102,7 +102,7 @@ fn the_wordmarks_top_edge_is_antialiased_not_a_hard_step() {
 fn the_version_rides_above_the_readme_line() {
     let lines = sticker_lines(&fields());
     let home = lines.iter().position(|l| l == "SEE README.").unwrap();
-    assert_eq!(lines[home - 1], "VERSION 0.1.0");
+    assert_eq!(lines[home - 1], "SLOTTY 0.1.0");
 }
 
 #[test]
@@ -121,7 +121,7 @@ fn the_baseos_version_sits_under_slots() {
         ..fields()
     });
     let home = lines.iter().position(|l| l == "SEE README.").unwrap();
-    assert_eq!(lines[home - 2..home], ["VERSION 0.1.0", "BASEOS 1.5.2"]);
+    assert_eq!(lines[home - 2..home], ["SLOTTY 0.1.0", "BASEOS 1.5.2"]);
 }
 
 fn wordmark_left_edge(model: &str) -> u32 {
@@ -188,7 +188,7 @@ fn the_ds_label_carries_the_same_facts_as_the_sp_label() {
         "1.5A",
         "87%",
         "0473885 7",
-        "VERSION 0.1.0",
+        "SLOTTY 0.1.0",
         "DSOS 0.0.1",
         "DSPERATE",
         "MARKUS",
@@ -238,7 +238,7 @@ fn the_sticker_shows_active_refresh_rate_with_and_without_baseos() {
     let home = with_os.iter().position(|l| l == "SEE README.").unwrap();
     assert_eq!(
         with_os[home - 2..home],
-        ["VERSION 0.1.0", "BASEOS 1.5.4 / 120 HZ"]
+        ["SLOTTY 0.1.0", "BASEOS 1.5.4 / 120 HZ"]
     );
 
     let without_os = sticker_lines(&StickerFields {
@@ -247,7 +247,7 @@ fn the_sticker_shows_active_refresh_rate_with_and_without_baseos() {
         ..fields()
     });
     let home = without_os.iter().position(|l| l == "SEE README.").unwrap();
-    assert_eq!(without_os[home - 2..home], ["VERSION 0.1.0", "PANEL 60 HZ"]);
+    assert_eq!(without_os[home - 2..home], ["SLOTTY 0.1.0", "PANEL 60 HZ"]);
 
     let ds = slot_ui::ds_sticker_lines(&StickerFields {
         baseos: Some("0.0.1"),

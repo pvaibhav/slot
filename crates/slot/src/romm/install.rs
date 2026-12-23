@@ -132,7 +132,7 @@ pub fn install(
         Err(e) => return stopped(e),
     };
     let Some(platform) = target_dir(&rom.platform_slug) else {
-        return failed("slot only plays GB, GBC and GBA");
+        return failed("slotty only plays GB, GBC and GBA");
     };
     if req.file_ids.len() > 1 {
         return failed("Multi-file ROMs are not supported");

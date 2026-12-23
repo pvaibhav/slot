@@ -2,7 +2,7 @@
 
 Add .png files here. Pick one in Settings > Shelf > Wallpaper.
 
-Slot.png and Slot Blur.png are slot's own. Delete them if you don't
+Slot.png and Slot Blur.png are slotty's own. Delete them if you don't
 want them; they won't come back.
 
 Make it your screen size:

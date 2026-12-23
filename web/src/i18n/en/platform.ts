@@ -7,7 +7,7 @@ export default {
   biosInstalled: '{name} BIOS installed',
   biosMissing: 'No {name} BIOS',
   biosReplace: 'Replace',
-  biosNote: 'Optional. slot runs without a BIOS. With one, you get the real boot animation when a game starts.',
+  biosNote: 'Optional. slotty runs without a BIOS. With one, you get the real boot animation when a game starts.',
   uploadRoms: 'Upload ROMs',
   uploadBezel: 'Upload Bezel',
   uploadCount: '({current} of {total})',

@@ -1,21 +1,12 @@
-<div align="center">
+# slotty
 
-<img align="top" src=".github/resources/hero.webp" width="100%" alt="slot. A bespoke, Game Boy-centric frontend for the Anbernic RG SP."><br><a href="https://github.com/slot-cfw/slot/releases/latest"><img align="top" src="https://badges.slot-cfw.fyi/release.svg" width="20.7142%" alt="Download"></a><a href="https://slot-cfw.fyi"><img align="top" src=".github/resources/badges/guide.svg" width="19.5238%" alt="Guide"></a><a href="https://discord.gg/NYRWsSuPUu"><img align="top" src=".github/resources/badges/discord.svg" width="19.5238%" alt="Discord"></a><a href="https://github.com/slot-cfw/slot/stargazers"><img align="top" src="https://badges.slot-cfw.fyi/stars.svg" width="19.5238%" alt="Stars"></a><a href="https://github.com/slot-cfw/slot/releases"><img align="top" src="https://badges.slot-cfw.fyi/downloads.svg" width="20.7142%" alt="Downloads"></a>
+slotty is an independent fork of Brandon Kowalski’s [slot](https://github.com/slot-cfw/slot)
+for Game Boy, Game Boy Color and Game Boy Advance games.
 
-</div>
-
----
-
-# What is slot?
-
-A fork of [slot](https://github.com/slot-cfw/slot) by Brandon Kowalski. slot is a
-bespoke, Game Boy-centric frontend for the Anbernic RG SP. Brandon wrote slot and its guide.
-This fork follows upstream and adds the features listed below.
-
-Has support for GBA, GBC, and GB titles only.
+[Download slotty](https://github.com/pvaibhav/slot/releases/latest) · [Wiki](https://github.com/pvaibhav/slot/wiki)
 
 > [!IMPORTANT]
-> ROMs must be unzipped. slot does not read `.zip` or `.7z` files.
+> ROMs must be unzipped. slotty does not read `.zip` or `.7z` files.
 
 The user guide is upstream's, at [slot-cfw.fyi](https://slot-cfw.fyi). Upstream's release
 notes are in the [changelog](CHANGELOG.md).
@@ -46,16 +37,16 @@ Each feature links to a [wiki](https://github.com/pvaibhav/slot/wiki) page with 
 - ~~Holding POWER **shuts down** directly, without showing a menu.~~
   Included upstream since **v1.8.0**. Restart is available from Settings > System > About with X.
 - ~~**Home Wi-Fi.**~~ Included upstream since **v1.13.0** as the **Network** menu. Join your
-  network from **System > Wi-Fi**. slot deletes the old `Config/wifi.toml` on first start.
+  network from **System > Wi-Fi**. slotty deletes the old `Config/wifi.toml` on first start.
 - **[Wi-Fi stays connected while you play.](https://github.com/pvaibhav/slot/wiki/RetroAchievements#wi-fi-during-a-game)** If Wi-Fi is connected when you put a cart in, it
-  stays connected, so RetroAchievements stay online. slot never starts a connection during a
+  stays connected, so RetroAchievements stay online. slotty never starts a connection during a
   game, because a scan can stall frames.
 - ~~**Online cart label scraping.**~~ Included upstream since **v1.13.0** as **Fetch Missing
   Art** under Network. No Wi-Fi? Put `Artwork.pack` from the release page in your card's
-  `Labels` folder and slot labels your carts from that instead. It holds 5,472 labels for
+  `Labels` folder and slotty labels your carts from that instead. It holds 5,472 labels for
   GB, GBC and GBA in one download. See [Cart labels](https://github.com/pvaibhav/slot/wiki/Cart-labels).
 - **[RetroAchievements.](https://github.com/pvaibhav/slot/wiki/RetroAchievements)** You can earn softcore GB, GBC, and GBA achievements, online or offline.
-  Put your account in `Config/retroachievements.toml` for this to work. slot caches all your
+  Put your account in `Config/retroachievements.toml` for this to work. slotty caches all your
   games' achievements while Wi-Fi is connected. Once that sync is done, you can play away from
   Wi-Fi and keep what you earn. It syncs when Wi-Fi connects again. When you play
   with Wi-Fi connected, your achievements sync in real time with rich presence.
@@ -64,7 +55,7 @@ Each feature links to a [wiki](https://github.com/pvaibhav/slot/wiki) page with 
   network. Wi-Fi is off during a link, and achievements you earn then sync after it ends.
 - **[Cheats.](https://github.com/pvaibhav/slot/wiki/Cheats)** Put `Cheats.pack` from the release page in `Cheats/`, and a game's cheats from the
   libretro database appear under **Cheats** in its in-game menu, each with an On/Off switch.
-  slot remembers which are on for each game. To use your own, add a RetroArch `.cht` file named
+  slotty remembers which are on for each game. To use your own, add a RetroArch `.cht` file named
   after the ROM to `Cheats/GBA`, `Cheats/GB` or `Cheats/GBC`. Cheats need the mGBA or arqGBA core.
   Gambatte, the default Game Boy core on new cards since v1.14.0, has no cheats yet.
 - ~~**Network time from BaseOS and `slot.local` beside the device's own name.**~~ Included
@@ -89,16 +80,15 @@ your account. Everything else is automatic.
 A release of this fork uses upstream's version with a suffix. `v1.4.0-pvaibhav.1` is the
 first release built on upstream 1.4.0, and `v1.4.0-pvaibhav.2` would be the second.
 
-The current release is [v1.16.0-pvaibhav.3](https://github.com/pvaibhav/slot/releases/tag/v1.16.0-pvaibhav.3).
-Its [release notes](RELEASE_NOTES.md) describe the changes since the previous fork release.
+## Which version should I install?
 
-## Release cadence
+Install [slotty v1.16.1-pvaibhav.1](https://github.com/pvaibhav/slot/releases/tag/v1.16.1-pvaibhav.1)
+on all supported devices. Older installations get this version first through **Check for Updates**.
 
-This fork is synced to upstream slot releases every day at **07:30 CET Berlin time /
-01:30 EST New York time**. If a new version of slot
-is available, it is merged into this fork and released automatically.
+- **RG SP, RG 34XX and RG 34XXSP** will get newer slotty releases starting with 1.17.0.
+- **Other devices** stay on v1.16.1-pvaibhav.1. BaseOS updates continue independently on both channels.
 
-I release new features as I build and test them. They are carried forward in every new release.
+The ZIP and system files keep their original names so existing installations can update in place.
 
 ---
 
@@ -135,7 +125,7 @@ frames at 720×480 with this release's shaders and bezels.
 | Anbernic RG 34XX      | 1.4.0         |
 | Anbernic RG 34XXSP    | 1.4.0         |
 
-## Devices I never wanted to support that slot works on
+## Devices staying on 1.16.1
 
 | Device                | Since Version |
 |-----------------------|---------------|

@@ -1112,13 +1112,13 @@ fn a_long_nickname_is_cut_to_29_bytes() {
 fn an_empty_nickname_falls_back_to_the_device_name() {
     let _g = serial();
     let (d, mut a, _log) = booted(Fake::demo());
-    assert_eq!(a.nickname(), "slot");
+    assert_eq!(a.nickname(), "slotty");
     a.set_panel((720, 480));
     assert_eq!(a.nickname(), "RG SP");
     a.set_panel((640, 480));
     assert_eq!(a.nickname(), "RG35XXSP");
     a.set_panel((720, 720));
-    assert_eq!(a.nickname(), "slot");
+    assert_eq!(a.nickname(), "slotty");
     a.set_panel((640, 480));
     open_nickname(&mut a);
     type_text(&mut a, "dad");

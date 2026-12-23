@@ -16,7 +16,7 @@ Bezel while that Scale is picked. Give each version the same name and
 changing Scale switches between them.
 
 If your bezel is solid from just under the game to the bottom edge, like
-the AGS-102 bezel, slot moves the game to the top of the screen.
+the AGS-102 bezel, slotty moves the game to the top of the screen.
 
 Other sizes are scaled to fill and cropped from the centre. On the 640 x 480
 devices a 640 x 427 bezel covers only the game area, with black above and below.

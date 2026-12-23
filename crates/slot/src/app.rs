@@ -3138,7 +3138,7 @@ impl App {
         match self.panel {
             (720, 480) => "RG SP",
             (640, 480) => "RG35XXSP",
-            _ => "slot",
+            _ => "slotty",
         }
     }
 
@@ -14915,7 +14915,7 @@ impl App {
                 "Plug in before updating BaseOS. A installs anyway.".into(),
             ),
             UpdateState::UpToDate => (
-                "slot is up to date".into(),
+                "slotty is up to date".into(),
                 format!("{running} is the latest version."),
             ),
             UpdateState::CheckFailed => (
