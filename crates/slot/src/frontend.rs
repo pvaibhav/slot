@@ -2560,19 +2560,19 @@ fn sync_core_picker(
 struct BoxArtSync {
     loader: Option<crate::box_art::BoxArtLoader>,
     asked: Option<(slot_store::Platform, String)>,
-    tex: [Option<TexId>; 2],
+    tex: [Option<TexId>; 3],
 }
 
 fn sync_box_art(app: &mut App, compositor: &mut Compositor, sync: &mut BoxArtSync) {
     if !app.two_panels() {
         return;
     }
-    let seated = app.seated_cart().cloned();
-    let want = seated.as_ref().map(|c| (c.platform, c.stem.clone()));
+    let shown = app.top_art_cart().cloned();
+    let want = shown.as_ref().map(|c| (c.platform, c.stem.clone()));
     if want != sync.asked {
         sync.asked = want;
         app.set_box_art(None);
-        if let (Some(cart), Some(root)) = (seated, app.root().map(|r| r.to_path_buf())) {
+        if let (Some(cart), Some(root)) = (shown, app.root().map(|r| r.to_path_buf())) {
             sync.loader
                 .get_or_insert_with(crate::box_art::BoxArtLoader::spawn)
                 .request(root, cart);
@@ -2584,15 +2584,27 @@ fn sync_box_art(app: &mut App, compositor: &mut Compositor, sync: &mut BoxArtSyn
     if sync.asked.as_ref() != Some(&(art.platform, art.stem.clone())) {
         return;
     }
-    let [box_tex, logo_tex] = &mut sync.tex;
+    let title = match art.logo {
+        Some(_) => None,
+        None => app
+            .top_art_cart()
+            .filter(|c| c.stem == art.stem && c.platform == art.platform)
+            .map(|c| slot_ui::title_line_face(&slot_ui::label_text(c))),
+    };
+    let [box_tex, logo_tex, title_tex] = &mut sync.tex;
     let mut up = |image: Option<crate::box_art::Image>, slot: &mut Option<TexId>| {
         image.map(|(w, h, rgba)| (upload_rgba(compositor, slot, w, h, &rgba), w, h))
     };
     let boxed = up(art.boxed, box_tex);
     let logo = up(art.logo, logo_tex);
+    let title = title.map(|f| {
+        let (w, h) = (f.w, f.h);
+        (upload(compositor, title_tex, f), w, h)
+    });
     app.set_box_art(Some(crate::app::BoxArtFaces {
         boxed,
         logo,
+        title,
         stem: art.stem,
         platform: art.platform,
     }));

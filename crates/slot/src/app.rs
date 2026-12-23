@@ -391,6 +391,7 @@ pub type NameFace = (String, [(TexId, u32, u32); 2]);
 pub struct BoxArtFaces {
     pub boxed: Option<(TexId, u32, u32)>,
     pub logo: Option<(TexId, u32, u32)>,
+    pub title: Option<(TexId, u32, u32)>,
     pub stem: String,
     pub platform: Platform,
 }
@@ -6443,6 +6444,7 @@ impl App {
 
     fn draw_top_idle(&self, out: &mut Vec<Draw>) {
         self.draw_background(out);
+        self.draw_top_art(false, out);
         draw_empty_slot(self.canvas(), self.top_slot_faces(), out);
         draw_footer(
             self.canvas(),
@@ -6553,20 +6555,7 @@ impl App {
             true => out.push(Draw::Game),
             false => self.draw_background(out),
         }
-        #[cfg(feature = "nds")]
-        {
-            let art = self.box_art.as_ref().filter(|a| {
-                self.seated_cart()
-                    .is_some_and(|c| c.stem == a.stem && c.platform == a.platform)
-            });
-            slot_ui::BoxScreen {
-                canvas: self.canvas(),
-                boxed: art.and_then(|a| a.boxed),
-                logo: art.and_then(|a| a.logo),
-                over_game,
-            }
-            .draw(out);
-        }
+        self.draw_top_art(over_game, out);
         match self.seated_cart().filter(|_| self.ds_seated()) {
             Some(cart) => self.draw_seated_mouth(&cart.stem, out),
             None => draw_empty_slot(self.canvas(), self.top_slot_faces(), out),
@@ -6579,6 +6568,33 @@ impl App {
             footer_ink(self.light()),
             out,
         );
+    }
+
+    pub fn top_art_cart(&self) -> Option<&Cart> {
+        match self.seated_cart() {
+            Some(cart) => Some(cart),
+            None if matches!(self.phase, Phase::Shelf) => self.selected_cart(),
+            None => None,
+        }
+    }
+
+    #[cfg(not(feature = "nds"))]
+    fn draw_top_art(&self, _over_game: bool, _out: &mut Vec<Draw>) {}
+
+    #[cfg(feature = "nds")]
+    fn draw_top_art(&self, over_game: bool, out: &mut Vec<Draw>) {
+        let art = self.box_art.as_ref().filter(|a| {
+            self.top_art_cart()
+                .is_some_and(|c| c.stem == a.stem && c.platform == a.platform)
+        });
+        slot_ui::BoxScreen {
+            canvas: self.canvas(),
+            boxed: art.and_then(|a| a.boxed),
+            logo: art.and_then(|a| a.logo),
+            title: art.and_then(|a| a.title),
+            over_game,
+        }
+        .draw(out);
     }
 
     fn draw_app(&self, below: bool, out: &mut Vec<Draw>) {

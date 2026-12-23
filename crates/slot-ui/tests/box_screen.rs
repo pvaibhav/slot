@@ -27,6 +27,7 @@ fn full() -> BoxScreen {
         canvas: CANVAS,
         boxed: Some((BOX, 554, 705)),
         logo: Some((LOGO, 600, 300)),
+        title: None,
         over_game: false,
     }
 }

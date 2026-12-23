@@ -7,11 +7,13 @@ const MARGIN: f32 = 0.06;
 const LOGO_W: f32 = 0.42;
 const LOGO_H: f32 = 0.32;
 const GAME_DIM: f32 = 0.8;
+const TITLE_MAX_SCALE: f32 = 2.0;
 
 pub struct BoxScreen {
     pub canvas: Canvas,
     pub boxed: Option<(TexId, u32, u32)>,
     pub logo: Option<(TexId, u32, u32)>,
+    pub title: Option<(TexId, u32, u32)>,
     pub over_game: bool,
 }
 
@@ -46,8 +48,14 @@ impl BoxScreen {
             _ => 0.0,
         };
         let centre = (column_x + self.canvas.w) / 2.0;
-        if let Some((tex, w, h)) = self.logo.filter(|&(_, w, h)| w > 0 && h > 0) {
-            let fit = (self.canvas.w * LOGO_W / w as f32).min(area * LOGO_H / h as f32);
+        let mark = match self.logo.filter(drawable) {
+            Some(logo) => Some((logo, f32::INFINITY)),
+            None => self.title.filter(drawable).map(|t| (t, TITLE_MAX_SCALE)),
+        };
+        if let Some(((tex, w, h), most)) = mark {
+            let fit = (self.canvas.w * LOGO_W / w as f32)
+                .min(area * LOGO_H / h as f32)
+                .min(most);
             let (lw, lh) = (w as f32 * fit, h as f32 * fit);
             out.push(Draw::Tex {
                 x: centre - lw / 2.0,
@@ -59,4 +67,8 @@ impl BoxScreen {
             });
         }
     }
+}
+
+fn drawable(&(_, w, h): &(TexId, u32, u32)) -> bool {
+    w > 0 && h > 0
 }
